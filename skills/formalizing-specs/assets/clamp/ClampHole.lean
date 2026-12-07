@@ -49,3 +49,10 @@ theorem hole_hi : ClampHoleSpec clampHi where
 /-- And the two differ: below the range, one gives the lower bound and the other the upper. -/
 theorem hole_differ : clamp (-1) 0 3 ≠ clampHi (-1) 0 3 := by
   decide
+
+/-- The repaired spec excludes the wrong implementation (line L9). -/
+theorem clampHi_excluded : ¬ ClampSpec clampHi := by
+  intro h
+  have := h.below (-1) 0 3 (by unfold InScope; decide) (by decide)
+  revert this
+  decide

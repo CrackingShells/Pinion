@@ -15,7 +15,10 @@ Form lines are in `intent.toml`; the choices the request did not make are in `de
 /-- A range is in scope when its lower bound does not exceed its upper bound (decision D2). -/
 def InScope (lo hi : Int) : Prop := lo ≤ hi
 
-/-- What is required of a candidate `f`, one field per case (lines L1 to L3). -/
+/-- What is required of a candidate `f`, one field per case (lines L1 to L3). The signature
+carries two more lines: the numbers are integers (L6), and the result depends on the three
+arguments and nothing else (L11). `inside` needs no `InScope` hypothesis: its two premises
+already imply it. -/
 structure ClampSpec (f : Int → Int → Int → Int) : Prop where
   below : ∀ v lo hi, InScope lo hi → v < lo → f v lo hi = lo
   inside : ∀ v lo hi, lo ≤ v → v ≤ hi → f v lo hi = v
@@ -82,9 +85,29 @@ theorem ClampSpec.idempotent {f : Int → Int → Int → Int} (h : ClampSpec f)
   have r := h.in_range v lo hi hs
   exact h.inside (f v lo hi) lo hi r.1 r.2
 
-/-- A non-theorem, stated as its refutation: the result does not always equal the value
-(line L5). A spec from which "always returns `v`" followed would be wrong. -/
-theorem clamp_not_identity : ¬ ∀ v lo hi, clamp v lo hi = v := by
+/-- A non-theorem, stated as its refutation (line L5): "the result always equals the value"
+does not follow from the spec. It is stated for every candidate, not for the model, because
+the claim is about what the spec implies. -/
+theorem ClampSpec.not_identity :
+    ¬ ∀ f, ClampSpec f → ∀ v lo hi, InScope lo hi → f v lo hi = v := by
   intro h
-  have := h 5 0 3
+  have := h clamp clamp_exists 5 0 3 (by unfold InScope; decide)
   simp [clamp] at this
+
+/-- Out of scope the spec says nothing (line L7): a function that agrees with `clamp` in
+scope and returns anything else on a reversed range still satisfies it. -/
+theorem ClampSpec.silent_out_of_scope :
+    ∃ f, ClampSpec f ∧ f 0 5 3 ≠ clamp 0 5 3 := by
+  refine ⟨fun v lo hi => if lo ≤ hi then clamp v lo hi else 42, ⟨?_, ?_, ?_⟩, by decide⟩
+  · intro v lo hi hs h
+    have hs' : lo ≤ hi := hs
+    simp only [hs', ite_true]
+    exact clamp_exists.below v lo hi hs h
+  · intro v lo hi h1 h2
+    have hs' : lo ≤ hi := by omega
+    simp only [hs', ite_true]
+    exact clamp_exists.inside v lo hi h1 h2
+  · intro v lo hi hs h
+    have hs' : lo ≤ hi := hs
+    simp only [hs', ite_true]
+    exact clamp_exists.above v lo hi hs h

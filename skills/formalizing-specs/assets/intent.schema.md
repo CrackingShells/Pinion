@@ -20,7 +20,7 @@ The file is a list of `[[line]]` tables.
 | `origin` | yes | `stated`, `inferred`, `open`, `gate` | How the line was born (below). It never changes afterwards |
 | `status` | yes | `open` or `resolved` | Whether the line still blocks the freeze |
 | `decision` | when resolved from `open` | A decision `id` | Points to the entry in `decisions.toml` that settled it |
-| `traces_to` | no | List of Lean names | The top-level statements that carry this line |
+| `traces_to` | no | List of Lean names | What carries this line in Lean: a theorem, a definition, a field of the spec predicate, or the predicate itself when its signature carries the line |
 
 ## Origins
 

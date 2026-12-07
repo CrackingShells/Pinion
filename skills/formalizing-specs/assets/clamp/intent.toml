@@ -54,7 +54,7 @@ zone = "formal"
 text = "It must not follow that the result always equals the value."
 origin = "inferred"
 status = "resolved"
-traces_to = ["clamp_not_identity"]
+traces_to = ["ClampSpec.not_identity"]
 
 # --- Q3: what does it assume about the world? ---------------------------------
 
@@ -66,6 +66,7 @@ text = "The numbers are integers."
 origin = "open"
 status = "resolved"
 decision = "D1"
+traces_to = ["ClampSpec"]  # carried by the signature of the candidate
 
 [[line]]
 id = "L7"
@@ -75,7 +76,7 @@ text = "A range whose lower bound exceeds its upper bound is out of scope: the s
 origin = "open"
 status = "resolved"
 decision = "D2"
-traces_to = ["InScope"]
+traces_to = ["InScope", "ClampSpec.below", "ClampSpec.above", "ClampSpec.silent_out_of_scope"]
 
 # --- Q4: does it have a witness and a non-witness? ----------------------------
 
@@ -95,7 +96,7 @@ zone = "formal"
 text = "The function that returns the upper bound for every out-of-range value is excluded."
 origin = "gate"
 status = "resolved"
-traces_to = ["ClampSpec.below", "clamp_unique"]
+traces_to = ["ClampSpec.below", "clampHi_excluded"]  # the second is in ClampHole.lean
 
 # --- Q5: what is its role? -----------------------------------------------------
 
@@ -103,7 +104,15 @@ traces_to = ["ClampSpec.below", "clamp_unique"]
 id = "L10"
 question = "Q5"
 zone = "rationale"
-text = "The scope condition is load-bearing: without it the below and above cases can both apply. The choice of integers is provisional: any total order would serve."
+text = "The scope condition is load-bearing: without it the below and above cases can both apply."
+origin = "inferred"
+status = "resolved"
+
+[[line]]
+id = "L10b"
+question = "Q5"
+zone = "rationale"
+text = "The choice of integers is provisional: any total order would serve."
 origin = "inferred"
 status = "resolved"
 
@@ -116,6 +125,7 @@ zone = "formal"
 text = "The result depends only on the three arguments."
 origin = "inferred"
 status = "resolved"
+traces_to = ["ClampSpec"]  # carried by the signature of the candidate
 
 # --- Q7: relations between calls ----------------------------------------------
 
@@ -134,7 +144,16 @@ traces_to = ["ClampSpec.idempotent"]
 id = "L13"
 question = "Q8"
 zone = "formal"
-text = "Only the returned number is observable, and nothing about it is left free in scope."
+text = "Only the returned number is observable."
+origin = "inferred"
+status = "resolved"
+traces_to = ["ClampSpec"]  # carried by the signature of the candidate
+
+[[line]]
+id = "L13b"
+question = "Q8"
+zone = "formal"
+text = "Nothing about the result is left free in scope."
 origin = "inferred"
 status = "resolved"
 traces_to = ["clamp_unique"]

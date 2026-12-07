@@ -54,8 +54,8 @@ Read this before borrowing anything from the files above.
   finding the cases is the hard part of the first question.
 - **A domain where uniqueness is easy.** Integers, a total order, linear arithmetic that Lean's
   automation decides. A uniqueness proof this short says nothing about how long yours will be.
-- **A cooperative request.** One sentence, two gaps, a requester at hand. The form here has
-  fourteen lines; the count means nothing for another problem.
+- **A cooperative request.** One sentence, two gaps, a requester at hand. The form here is
+  short; its length means nothing for another problem.
 
 The shape of `ClampSpec` (one field per case, each an equation) fits a pure function with a
 case split. It is one shape a spec predicate can take. Start from the nine questions and the
@@ -69,7 +69,7 @@ contracts for your own problem, and let its shape follow from the answers.
 | `decisions.toml` | The two decisions the request needed |
 | `spec.toml` | Where the gate runner finds the pieces |
 | `Clamp.lean` | Predicate, model, existence, uniqueness, consequences |
-| `ClampHole.lean` | The first attempt and the pair of functions that showed its hole |
+| `ClampHole.lean` | The first attempt and the pair of functions that showed its hole. It is history, so it is not among the files `spec.toml` lists for freezing |
 | `lakefile.toml`, `lean-toolchain` | The Lake project, core Lean only |
 
 Building creates a `.lake/` directory here. It is ignored by git; delete it when you are done.
