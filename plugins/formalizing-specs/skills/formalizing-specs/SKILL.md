@@ -1,6 +1,6 @@
 ---
 name: formalizing-specs
-description: Turns a request into a formal specification in Lean 4 that an implementer cannot misread, before any implementation is written, in whatever language the implementation will use. Fills an intent form from nine questions and marks what was stated, inferred or left open; records every choice the request did not make; writes the spec as a predicate with an existence and a uniqueness theorem, so a spec that proves but does not determine the behaviour is caught; and runs mechanical gates until a pass raises nothing new. Use whenever a design must be handed to an implementing agent without relying on its interpretation, when writing or reviewing a spec, contract or acceptance criteria for a component, when asked for a formal, verified or Lean spec, when a requirement is ambiguous or under-specified, when deciding whether a bug is in the spec or in the code, or when setting up differential testing against a model, even if nobody says "formal".
+description: Turns a request into a formal specification in Lean 4 that an implementer cannot misread, before any implementation is written. Fills an intent form from nine questions and marks what was stated, inferred or left open; records every choice the request did not make; writes the spec as a predicate with an existence and a uniqueness theorem, so a spec that proves but does not determine the behaviour is caught; and runs mechanical gates until a pass raises nothing new. Use whenever a design must be handed to an implementing agent without relying on its interpretation, when a component's behaviour has to be pinned down before it is built or a spec written this way is reviewed, when asked for a formal, verified or Lean spec, when a requirement is ambiguous or under-specified, when deciding whether a bug is in the spec or in the code, or when setting up differential testing against a model, even if nobody says "formal".
 license: AGPL-3.0-or-later
 compatibility: The gate runner and the example need Lean 4 with Lake (installed through elan) and uv, or Python 3.11 or later. The method itself needs nothing.
 allowed-tools: Bash(uv run *gates.py*)
@@ -10,9 +10,10 @@ allowed-tools: Bash(uv run *gates.py*)
 
 A natural-language spec leaves its reader room to interpret, and an implementing agent fills
 that room fluently and silently. This skill puts a formal layer between the request and the
-implementation: a spec in Lean that says what the implementation must do, checked by machine
-for the two things prose cannot guarantee, that it can be satisfied and that it leaves nothing
-undecided by accident.
+implementation: a spec in Lean that says what the implementation must do, with machine-checked
+proofs of the two things prose cannot guarantee, that it can be satisfied and that it leaves
+nothing undecided by accident. The proofs are only as good as the statements they prove, which
+is why the statements are also read and attacked.
 
 The implementation is then written in any language, with every freedom the spec leaves:
 structure, idiom, performance. The spec constrains what the code does and nothing else.
@@ -37,49 +38,61 @@ request
 ```
 
 The spec is finished when a pass through every gate raises nothing new. It is not finished
-when it looks finished. If you are orchestrating other agents, own this loop yourself: an
-agent asked to "write the spec" will write it once.
+when it looks finished.
+
+## Which part is yours
+
+| You are | Your part |
+|---|---|
+| Writing the spec | The whole procedure below |
+| Orchestrating other agents | The loop itself. An agent asked to "write the spec" will write it once, so you run the gates, send the spec to a reviewer in another thread, carry open lines to whoever holds the decision, and decide when to freeze (steps 5 and 6) |
+| Reviewing a spec | [review-by-witness](references/review-by-witness.md) only. You return findings and fix nothing |
+| Implementing against a frozen spec | Step 7 and [ladder](references/ladder.md). You do not edit the spec; if it looks wrong, bring evidence ([decisions](references/decisions.md)) |
 
 ## Procedure
 
-Do the steps in order. Each ends in a question; if the answer is no, the step is not done.
+Do the steps in order. Each ends in a question to ask yourself; if the answer is no, the step
+is not done.
 Scale each to the problem: a step that is trivially met gets one line saying why, and none is
 skipped silently.
 
 1. **Fill the form.** Answer the nine questions about what is being specified. Mark every
    line as stated by the requester, inferred by you, or open. Send open lines to whoever
-   holds the decision.
-   Gate: does every line have an origin, and is nothing you inferred presented as stated? →
+   holds the decision. If nobody who holds it can be reached, the form with its open lines is
+   what you deliver, and the spec waits.
+   Ask: does every line have an origin, and is nothing you inferred presented as stated? →
    `references/intent-form.md`, `assets/intent.schema.md`
 2. **Fix the foundations.** Settle the definitions and assumptions everything else is stated
    in. Prefer definitions to axioms; make an assumption about the outside world a hypothesis
    with one concrete instance.
-   Gate: for each, is there a consequence that holds and a statement that must not follow? →
+   Ask: for each, is there a consequence that holds and a statement that must not follow? →
    `references/foundations.md`
 3. **Formalize.** Write the spec as a predicate over a candidate implementation, and an
    executable model. Fill `traces_to`.
-   Gate: does every formal line trace to something in Lean, and every top-level statement
+   Ask: does every formal line trace to something in Lean, and every top-level statement
    back to a line? → `references/spec-shapes.md`, `references/vocabulary.md`
 4. **Establish existence and uniqueness.** Prove the model satisfies the predicate. Prove any
-   two candidates satisfying it agree in scope, or justify a freedom and state its
-   equivalence. Before and during the uniqueness proof, try to build two candidates that
+   two candidates satisfying it agree in scope; where a freedom was justified, that they agree
+   up to its stated equivalence. Before and during the uniqueness proof, try to build two candidates that
    disagree.
-   Gate: is there a model, and can no two satisfying candidates disagree in scope? →
+   Ask: is there a model, and can no two satisfying candidates disagree in scope? →
    `references/spec-shapes.md`, `references/decisions.md`
-5. **Run the gates and triage.** Run `uv run scripts/gates.py check <project-dir>`, check by
-   hand the gates the script does not run, and have a reviewer in a separate thread try to
-   break the spec. Every failure becomes a line in the form; then go back to the step it
+5. **Run the gates and triage.** Run `uv run <skill-dir>/scripts/gates.py check
+   <project-dir>`, check by hand the gates the script does not run, and have a reviewer in a
+   separate thread try to break the spec. If you cannot start one, say in your report that
+   the review was not done; your own reading does not replace it. A failure that says
+   something about the request becomes a line in the form; then go back to the step it
    belongs to.
-   Gate: did this pass add a line? If yes, another pass is owed. →
+   Ask: did this pass add a line? If yes, another pass is owed. →
    `references/gates-and-triage.md`, `references/review-by-witness.md`
-6. **Freeze.** `uv run scripts/gates.py freeze <project-dir>`. From here the spec changes
+6. **Freeze.** `uv run <skill-dir>/scripts/gates.py freeze <project-dir>`. From here the spec changes
    only through a recorded decision backed by evidence.
-   Gate: are there zero open lines, and did the last full pass add none? →
+   Ask: are there zero open lines, and did the last full pass add none? →
    `references/gates-and-triage.md`
 7. **Implement and check.** Choose how strongly each component's implementation is tied to
    the spec; the default is differential random testing against the model. When they
    disagree, replay the input on the model to decide which is at fault.
-   Gate: when spec and implementation disagreed, did the model's answer decide it? →
+   Ask: when spec and implementation disagreed, did the model's answer decide it? →
    `references/ladder.md`
 
 ## Non-negotiables
@@ -140,7 +153,7 @@ Files that are not references:
 - `assets/intent.schema.md`, `assets/decisions.schema.md`, `assets/spec-manifest.schema.md`:
   the contracts for the three files a spec project carries. **Read them** when writing those
   files.
-- `assets/clamp/`: one small spec taken from a request to a frozen state, including the first
+- `assets/clamp/`: one small spec taken from a request to a spec that passes the gates, including the first
   attempt that proved and did not specify. **Read it as an example**, starting with its
   README, which lists what it does not show. Start your own spec from the nine questions and
   the contracts, and let its shape follow from the answers.

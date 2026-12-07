@@ -33,7 +33,9 @@ The file is a list of `[[decision]]` tables.
 - Every `id` is unique.
 - `justification` is present and not empty.
 - A `spec-change` has non-empty `evidence`.
-- Every `decision` named by a form line, and the `freedom` named by a manifest, exists here.
+- Every `decision` named by a form line, and every `freedom` named by a manifest, exists here.
+- Freezing a spec again after a change needs a `spec-change` entry that is new since the
+  last freeze.
 
 ## Rules that need judgement
 

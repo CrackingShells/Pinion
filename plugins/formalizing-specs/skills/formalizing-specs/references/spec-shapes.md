@@ -41,11 +41,17 @@ theorem spec_unique {f g : Input → Output} (hf : Spec f) (hg : Spec g) :
 The predicate takes the candidate as a parameter. That is what lets you state, and prove,
 things about every implementation that satisfies the spec, including ones nobody has written.
 
+The names and the single `structure` are one way to write it. A spec with configuration, type
+parameters, hypotheses about the outside world or several predicates has the same four parts
+in another arrangement. The gate script needs one predicate whose only explicit argument is
+the candidate; `assets/spec-manifest.schema.md` shows how to put one on top of a spec written
+differently.
+
 | Rule | Reason | Status |
 |---|---|---|
 | The spec is a predicate over a candidate, not a set of theorems about the model | Theorems about the model say nothing about other implementations | argued |
 | Existence is proved | An unsatisfiable spec makes every later statement vacuous | argued |
-| Uniqueness is proved, or a freedom is justified and its equivalence stated | It is the only check that the spec says enough | argued |
+| Uniqueness is proved, up to the equivalence of each justified freedom | It is the only check that the spec says enough | argued |
 | Fields are properties over a case type, not listed input and output pairs | Listed pairs say nothing about the inputs between them | argued |
 | Consequences are proved from the predicate, for any candidate | Proved from the model, they would test the model | argued |
 
@@ -53,9 +59,10 @@ things about every implementation that satisfies the spec, including ones nobody
 
 `spec_exists` rules out the spec that nothing satisfies. Contradictory fields and
 unsatisfiable hypotheses both produce a spec under which anything can be proved, and such a
-spec looks fine until someone tries to build it. The model is the witness. It need not be
-efficient or resemble the eventual implementation; it needs to be obviously right, since it
-will also serve as the oracle when an implementation is tested.
+spec looks fine until someone tries to build it. The model is what shows the spec can be met.
+It need not be efficient or resemble the eventual implementation; it needs to be simple enough
+to trust by reading, and executable (no `noncomputable`), since it will also serve as the
+oracle when an implementation is tested.
 
 ## Uniqueness
 
@@ -72,8 +79,10 @@ So before investing in the proof, and again whenever it is stuck, try to build t
 [review by witness](review-by-witness.md)). The search is cheap and its failure is weak
 evidence; the proof is the gate.
 
-Uniqueness is stated over the inputs in scope. Outside it the spec is silent on purpose, and
-it is worth one small theorem showing that it is: a candidate that satisfies the spec and does
+Uniqueness is stated over the inputs in scope. What happens outside is a decision of its own
+(Q3 of the form): rejected with a stated result, in which case that is part of the spec and of
+uniqueness, or left undefined. Where it is left undefined, it is worth one small theorem
+showing the spec really is silent there: a candidate that satisfies the spec and does
 something arbitrary out of scope.
 
 ## Case types
@@ -85,8 +94,9 @@ inductive Region where
   | below | inside | above
 ```
 
-and state properties by matching on it. Lean then refuses a match that misses a case, so
-adding a case later forces every property to say something about it. Cases held only in prose
+and state properties by matching on it. Lean refuses a match that misses a case, so adding a
+case later breaks every property that matches without a catch-all until it says something
+about the new case. Cases held only in prose
 or in the order of `if` branches get no such check. For a split as small as three
 comparisons, separate fields with their own hypotheses do the same job; the inductive type
 earns its place as cases multiply or carry data.

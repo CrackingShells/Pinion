@@ -10,6 +10,10 @@ function that returns the upper bound for every value outside the range satisfie
 `hole_real`, `hole_hi` and `hole_differ` together are the witness: two functions, both
 satisfying the spec, that differ on one input. That witness raised line L9 of `intent.toml`,
 and `Clamp.lean` is the repair.
+
+This file was written after the repair, as a record. It imports `Clamp` to reuse the two
+functions and to show from the repaired spec's consequences that the real `clamp` satisfies
+the first attempt. It is not part of the frozen spec and no gate builds it.
 -/
 
 /-- The first attempt: properties of the result, with no statement of which bound an
@@ -18,10 +22,6 @@ structure ClampHoleSpec (f : Int → Int → Int → Int) : Prop where
   in_range : ∀ v lo hi, lo ≤ hi → lo ≤ f v lo hi ∧ f v lo hi ≤ hi
   inside : ∀ v lo hi, lo ≤ v → v ≤ hi → f v lo hi = v
   idempotent : ∀ v lo hi, lo ≤ hi → f (f v lo hi) lo hi = f v lo hi
-
-/-- A wrong implementation: every out-of-range value gives the upper bound. -/
-def clampHi (v lo hi : Int) : Int :=
-  if lo ≤ v ∧ v ≤ hi then v else hi
 
 /-- The real `clamp` satisfies the first attempt. -/
 theorem hole_real : ClampHoleSpec clamp where
@@ -48,11 +48,4 @@ theorem hole_hi : ClampHoleSpec clampHi where
 
 /-- And the two differ: below the range, one gives the lower bound and the other the upper. -/
 theorem hole_differ : clamp (-1) 0 3 ≠ clampHi (-1) 0 3 := by
-  decide
-
-/-- The repaired spec excludes the wrong implementation (line L9). -/
-theorem clampHi_excluded : ¬ ClampSpec clampHi := by
-  intro h
-  have := h.below (-1) 0 3 (by unfold InScope; decide) (by decide)
-  revert this
   decide

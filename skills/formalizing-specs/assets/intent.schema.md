@@ -20,7 +20,7 @@ The file is a list of `[[line]]` tables.
 | `origin` | yes | `stated`, `inferred`, `open`, `gate` | How the line was born (below). It never changes afterwards |
 | `status` | yes | `open` or `resolved` | Whether the line still blocks the freeze |
 | `decision` | when resolved from `open` | A decision `id` | Points to the entry in `decisions.toml` that settled it |
-| `traces_to` | no | List of Lean names | What carries this line in Lean: a theorem, a definition, a field of the spec predicate, or the predicate itself when its signature carries the line |
+| `traces_to` | no | List of Lean names | What carries this line in Lean: a theorem, a definition, or a field of the spec predicate. The predicate itself only when its signature is what carries the line (the types involved, the absence of state), with a comment saying so; naming the predicate to cover a line it does not carry empties the trace |
 
 ## Origins
 
@@ -29,7 +29,7 @@ The file is a list of `[[line]]` tables.
 | `stated` | The requester said it, in words that leave no choice |
 | `inferred` | The author derived it. It may be wrong, and it stays marked so a reviewer can check it against the request |
 | `open` | The request does not settle it. Someone with authority for the scope has to |
-| `gate` | A gate failure raised it: a hole found by a disagreeing pair, an input nobody placed in or out of scope, an example the spec does not imply |
+| `gate` | A gate failure showed something about the request that the form did not hold: a hole found by a disagreeing pair, an input nobody placed in or out of scope, an example the spec does not imply. A failure that says nothing about the request (an unfinished proof, a typo) is fixed without a line |
 
 Origin and status are separate on purpose. A line born `open` and later settled keeps
 `origin = "open"` and gets `status = "resolved"` with its `decision`. The form then still shows
@@ -46,7 +46,8 @@ what the request left undecided, which is what a later reader most needs to know
   the request, which is repaired without any new choice.
 - Any `decision` a line names exists in `decisions.toml`.
 - A line with `origin` `stated` or `inferred` has `status = "resolved"` unless a review reopened it.
-- No line has `status = "open"` when the spec is frozen.
+- No line has `status = "open"`. The runner reports open lines on every check, since they are
+  what stands between the spec and its freeze.
 
 ## Rules that need judgement
 

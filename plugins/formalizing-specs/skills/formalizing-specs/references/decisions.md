@@ -47,9 +47,12 @@ So the order is fixed:
 1. **Justify.** Write the decision entry first. The justification is about the people who rely
    on the result, and it should survive the question "name a consumer for whom the difference
    matters".
-2. **Declare.** Point the manifest's `freedom` key at the entry.
+2. **Declare.** Point the manifest's `freedom` key at the entry, or add the entry to its list.
 3. **State the equivalence.** Say exactly which results count as the same, as a relation in
    Lean. Uniqueness is then stated up to that relation.
+
+A freedom changes what the uniqueness theorem concludes. It never removes the theorem: a spec
+with a freedom and no uniqueness statement has stopped saying how much it decides.
 
 If the uniqueness proof is stuck and a freedom would unstick it, that is a reason to look for
 the missing property, and no evidence at all that a freedom exists.
@@ -63,16 +66,17 @@ by whichever is easier to change, and the spec stops meaning anything.
 A change therefore needs evidence that the spec itself is wrong, of a kind someone else can
 check:
 
-- a counterexample: an input on which the spec demands something the requester rejects;
-- a proof of inconsistency: the spec, or the spec with its assumptions, cannot be satisfied;
-- a stated example from the request that the spec does not imply.
+- a counterexample: an input on which the spec demands something the requester rejects, or
+  fails to imply an example the request stated;
+- a proof of inconsistency: the spec, or the spec with its assumptions, cannot be satisfied.
 
 Difficulty of implementation is not evidence. Neither is a failing test, until the failure has
 been replayed on the model: if the model reproduces it, the spec is at fault; if it does not,
 the implementation is (see [ladder](ladder.md)).
 
-The entry records the evidence, and the change goes through the gates again like any other
-pass. Then the spec is frozen anew.
+The order is: add the `spec-change` entry with its evidence, edit the spec, pass every gate
+again like any other pass, then run `gates.py freeze`. The script refreezes a changed spec
+only when the log holds a `spec-change` entry that the previous freeze did not know.
 
 ## What an entry is for, later
 

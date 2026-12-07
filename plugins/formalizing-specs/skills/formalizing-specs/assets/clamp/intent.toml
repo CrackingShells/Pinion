@@ -96,7 +96,7 @@ zone = "formal"
 text = "The function that returns the upper bound for every out-of-range value is excluded."
 origin = "gate"
 status = "resolved"
-traces_to = ["ClampSpec.below", "clampHi_excluded"]  # the second is in ClampHole.lean
+traces_to = ["ClampSpec.below", "clampHi_excluded"]
 
 # --- Q5: what is its role? -----------------------------------------------------
 

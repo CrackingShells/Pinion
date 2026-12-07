@@ -17,8 +17,13 @@ can check:
 | An assumption cannot hold | A proof that no instance exists |
 | A foundational definition is wrong | Something it accepts that it should not, or the reverse |
 
-Each of these can be written in Lean and compiled. A finding without such an object is a
-question, and is recorded as an open line for someone to answer.
+Most of these can be written in Lean and compiled. The fourth cannot be compiled whole: the
+candidate and the proof that it satisfies the statement can, and that it violates the sentence
+is shown by a concrete input a reader can check.
+
+A concern without such an object is not a finding. Put it to the author as a question; it does
+not block the freeze, and it does not become an open line unless it turns out to be about
+something the request left undecided.
 
 | Rule | Reason | Status |
 |---|---|---|
@@ -74,14 +79,15 @@ the origin mark exists so that you can do this.
 
 ## What a reviewer does not do
 
-A reviewer does not fix. The finding goes back as a line, and the author, or the decision
+A reviewer does not fix. The finding goes back to the author, who records it as a line where
+it says something about the request, and the author, or the decision
 holder if a choice is involved, resolves it. This keeps one account of why the spec is as it
 is, and it keeps the reviewer's judgement independent for the next pass.
 
 ## In the worked example
 
 `assets/clamp/ClampHole.lean` contains a disagreeing pair for a first formalization
-(`hole_real`, `hole_hi`, `hole_differ`), and a proof that the repaired spec excludes the wrong
-function (`clampHi_excluded`). In that case the pair was easy to find because the missing
+(`hole_real`, `hole_hi`, `hole_differ`), and `Clamp.lean` a proof that the repaired spec
+excludes the wrong function (`clampHi_excluded`). In that case the pair was easy to find because the missing
 property was one the request had stated outright. A pair is usually harder to find than that,
 and its absence after a short search means little.

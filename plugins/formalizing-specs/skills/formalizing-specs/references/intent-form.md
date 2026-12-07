@@ -19,7 +19,7 @@ definition and each assumption it rests on (see [foundations](foundations.md)).
 
 | # | Question | What a good answer gives you | Status |
 |---|---|---|---|
-| Q1 | What does it let us distinguish? | The cases, and what separates one from the next. These become the fields of the spec | argued |
+| Q1 | What does it let us distinguish? | The cases, and what separates one from the next: of inputs, of operations, of what can be observed. The spec's properties are stated over them | argued |
 | Q2 | What should follow from it, and what must not? | Consequences to prove from the spec, and non-theorems whose refutation you can state | argued |
 | Q3 | What does it assume about the world? | The inputs in scope, and for every other input whether it is rejected or left undefined | argued |
 | Q4 | Does it have a witness and a non-witness? | Something that satisfies it, and something plausible that must not | argued |
@@ -66,9 +66,9 @@ holds the decision for that scope. Until they answer, the line blocks the freeze
 is a result, the most useful thing the first pass produces. A first pass with no open line on
 a non-trivial request usually means the author decided things silently.
 
-`gate` means a gate failure raised the line. Every gate failure becomes a line, including the
-ones that seem to be mere formalization slips, so the form stays the complete account of what
-was asked.
+`gate` means a gate failure raised the line. A failure that shows something about the request
+becomes a line, including when the fix seems obvious, so the form stays the complete account
+of what was asked. An unfinished proof or a typo is fixed without one.
 
 An origin never changes. When an open line is settled it keeps `origin = "open"` and gains a
 decision.
@@ -81,6 +81,8 @@ decision.
 3. Mark each line `formal` if it should become a Lean statement, `rationale` if it explains.
 4. Send the open lines to the decision holder. Do not start the Lean with lines open on
    anything the spec predicate will mention; the cases you would write depend on the answers.
+   If the holder cannot be reached, deliver the form with its open lines and say the spec
+   waits on them. Do not answer them yourself to keep going.
 5. After formalizing, fill `traces_to`. A formal line with nothing carrying it, and a
    top-level statement with no line behind it, are both defects.
 

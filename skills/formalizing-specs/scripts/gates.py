@@ -14,9 +14,16 @@ Gates run here:
   G1   no `sorry`
   G2   no axiom beyond Lean's standard ones and the listed exceptions
   G5   the existence theorem says the model satisfies the spec
-  G6   a uniqueness theorem about the spec, or a freedom justified by a decision
+  G6   a uniqueness theorem about the spec, and every declared freedom justified by a decision
   G11  the form and the decision log are well formed, with no open line
   G14  nothing changed since freeze
+
+The spec predicate must take the candidate implementation as its one explicit argument, so
+that `<spec> <model>` is a statement. A predicate with parameters, type arguments or
+hypotheses about the world has to be wrapped in a definition of that shape first.
+
+`freeze` on a spec that changed since it was frozen succeeds only when decisions.toml holds a
+decision of kind `spec-change` that the previous freeze did not know.
 
 The first line of output is `RESULT=PASS`, `RESULT=FAIL` or `RESULT=INCOMPLETE` for `check`,
 and `RESULT=FROZEN` or `RESULT=NOT_FROZEN` for `freeze`. One line per gate follows. A gate
@@ -30,6 +37,13 @@ What this script cannot see, so that PASS is not read as more than it is:
     exists, is a theorem, mentions the spec predicate and is free of `sorry` and unlisted
     axioms. A weaker statement about the same predicate passes. Read it.
   - whether the spec predicate says anything. A predicate that is trivially true passes.
+  - whether a declared freedom is the only thing the uniqueness statement gives up. With a
+    `freedom`, the statement may conclude an equivalence instead of equality, and nothing
+    here checks that the equivalence is the one the decision justifies.
+  - whether the model can be executed. A noncomputable model passes and cannot serve as a
+    test oracle.
+  - files the manifest does not list. Only `files`, the manifest, the form and the decision
+    log are frozen: list the lakefile, the toolchain file and every module the spec imports.
   - declarations added to the environment by metaprogramming with kernel checking turned
     off. `#print axioms` reports what the environment records. An independent kernel replay
     (lean4checker) is the stronger check, and is not run here.
@@ -61,7 +75,7 @@ TITLES = {
     "G1": "no sorry",
     "G2": "no axiom beyond the standard ones and the listed exceptions",
     "G5": "existence: the model satisfies the spec",
-    "G6": "uniqueness proved, or a justified freedom",
+    "G6": "uniqueness proved, up to the declared freedoms",
     "G11": "form and decisions well formed, no open line",
     "G14": "nothing changed since freeze",
 }
@@ -116,11 +130,13 @@ def load_manifest(project: Path) -> dict:
         "spec": lean_name(raw, "spec"),
         "model": lean_name(raw, "model"),
         "existence": lean_name(raw, "existence"),
-        "uniqueness": lean_name(raw, "uniqueness", required=False),
+        "uniqueness": lean_name(raw, "uniqueness"),
     }
-    freedom = raw.get("freedom")
-    if freedom is not None and not isinstance(freedom, str):
-        raise Unusable(f"spec.toml: `freedom` must be a decision id (a string), got {freedom!r}")
+    freedom = raw.get("freedom", [])
+    if isinstance(freedom, str):
+        freedom = [freedom]
+    if not isinstance(freedom, list) or not all(isinstance(f, str) and f for f in freedom):
+        raise Unusable(f"spec.toml: `freedom` must be a decision id or a list of them, got {freedom!r}")
     manifest["freedom"] = freedom
 
     exceptions = raw.get("axiom_exceptions", [])
@@ -244,8 +260,9 @@ def gate_g14(project: Path, manifest: dict) -> Gate:
         return Gate(
             "failed",
             "changed since freeze: " + ", ".join(changed)
-            + ". A frozen spec changes only through a decision of kind spec-change with evidence; "
-            + "record it, delete spec.lock, pass the gates and freeze again",
+            + ". A frozen spec changes only through a decision of kind spec-change with evidence: "
+            + "record it in decisions.toml, then run freeze again, which accepts the change only "
+            + "when such a decision is new since the last freeze",
         )
     return Gate("passed", f"{len(now)} files match spec.lock")
 
@@ -257,6 +274,7 @@ NO_AXIOMS_RE = re.compile(r"does not depend on any axioms")
 BLOCK_COMMENT_RE = re.compile(r"/-.*?-/", re.S)
 LINE_COMMENT_RE = re.compile(r"--.*")
 SORRY_RE = re.compile(r"\bsorry(Ax)?\b")
+AXIOM_DECL_RE = re.compile(r"\s*(?:@\[[^\]]*\]\s*)*(?:private\s+|protected\s+|unsafe\s+)*axiom\s+([^\s:({\[]+)")
 
 
 def skipped_all(reason: str) -> dict[str, Gate]:
@@ -282,19 +300,42 @@ def sorry_in_sources(project: Path) -> list[str]:
 
 
 def freedom_gate(manifest: dict, decisions: list[dict]) -> Gate | None:
-    """Judge the `freedom` key alone. None when the manifest has no such key."""
-    ref = manifest.get("freedom")
-    if not ref:
+    """Judge the `freedom` key alone. None when the manifest declares no freedom."""
+    refs = manifest["freedom"]
+    if not refs:
         return None
-    matches = [d for d in decisions if d.get("id") == ref]
-    if len(matches) != 1:
-        return Gate("failed", f"freedom names decision {ref}, which decisions.toml does not define exactly once")
-    decision = matches[0]
-    if decision.get("kind") != "freedom":
-        return Gate("failed", f"decision {ref} has kind {decision.get('kind')!r}, not 'freedom'")
-    if not (isinstance(decision.get("justification"), str) and decision["justification"].strip()):
-        return Gate("failed", f"decision {ref} declares a freedom without a justification")
-    return Gate("passed", f"freedom justified by decision {ref}")
+    for ref in refs:
+        matches = [d for d in decisions if d.get("id") == ref]
+        if len(matches) != 1:
+            return Gate("failed", f"freedom names decision {ref}, which decisions.toml does not define exactly once")
+        decision = matches[0]
+        if decision.get("kind") != "freedom":
+            return Gate("failed", f"decision {ref} has kind {decision.get('kind')!r}, not 'freedom'")
+        if not (isinstance(decision.get("justification"), str) and decision["justification"].strip()):
+            return Gate("failed", f"decision {ref} declares a freedom without a justification")
+    return Gate(
+        "passed",
+        "freedom justified by " + ", ".join(refs)
+        + "; that the uniqueness statement is weakened by exactly this freedom is not checked here, read it",
+    )
+
+
+def declared_axioms(project: Path) -> dict[str, str]:
+    """Names declared with `axiom` in the project's Lean files, with where, comments excluded."""
+    found: dict[str, str] = {}
+    for path in sorted(project.rglob("*.lean")):
+        if ".lake" in path.relative_to(project).parts:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        text = BLOCK_COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+        for number, line in enumerate(text.splitlines(), start=1):
+            match = AXIOM_DECL_RE.match(LINE_COMMENT_RE.sub("", line))
+            if match:
+                found[match.group(1)] = f"{path.relative_to(project)}:{number}"
+    return found
 
 
 def run_lean_gates(project: Path, manifest: dict, decisions: list[dict]) -> dict[str, Gate]:
@@ -405,9 +446,18 @@ def run_lean_gates(project: Path, manifest: dict, decisions: list[dict]) -> dict
     # G2: axioms outside the allowed set (sorry is G1's business).
     extra = {name: sorted(ax - allowed - {"sorryAx"}) for name, ax in checked.items()}
     extra = {name: ax for name, ax in extra.items() if ax}
+    # An axiom the named theorems do not use is still an axiom in the spec: a consequence
+    # or a corollary may rest on it. Every declaration must be a listed exception.
+    unlisted = {
+        name: where for name, where in declared_axioms(project).items()
+        if name not in allowed and name.split(".")[-1] not in allowed
+    }
     if extra:
         detail = "; ".join(f"{name} uses {', '.join(ax)}" for name, ax in extra.items())
         gates["G2"] = Gate("failed", detail + ". Allowed: " + ", ".join(sorted(allowed)))
+    elif unlisted:
+        detail = ", ".join(f"{name} ({where})" for name, where in unlisted.items())
+        gates["G2"] = Gate("failed", f"axioms declared in the project and not listed in axiom_exceptions: {detail}")
     elif unchecked:
         gates["G2"] = Gate("failed", "Lean reported no axioms for " + ", ".join(unchecked) + " (see G5 and G6)")
     else:
@@ -449,9 +499,7 @@ def run_lean_gates(project: Path, manifest: dict, decisions: list[dict]) -> dict
     freedom = freedom_gate(manifest, decisions)
     if freedom is not None:
         parts.append(freedom)
-    if not parts:
-        gates["G6"] = Gate("failed", "spec.toml names neither a uniqueness theorem nor a freedom")
-    elif any(p.status == "failed" for p in parts):
+    if any(p.status == "failed" for p in parts):
         gates["G6"] = Gate("failed", "; ".join(p.reason for p in parts if p.status == "failed"))
     else:
         gates["G6"] = Gate("passed", "; ".join(p.reason for p in parts))
@@ -506,15 +554,41 @@ def cmd_check(project: Path, as_json: bool) -> int:
 def cmd_freeze(project: Path, as_json: bool) -> int:
     result, gates, manifest = evaluate(project)
     blocking = [g for g, gate in gates.items() if g != "G14" and gate.status != "passed"]
-    if blocking or gates["G14"].status == "failed":
+    if blocking:
         report(
             "NOT_FROZEN", gates, as_json,
             "Not frozen: a spec is frozen only when every gate passes. Fix the gates above, then freeze again.",
         )
         return 1
     lock = project / LOCK_NAME
-    lock.write_text(json.dumps({"files": digests(project, manifest)}, indent=2) + "\n", encoding="utf-8")
-    gates["G14"] = Gate("passed", f"wrote {LOCK_NAME}")
+    decisions = load_tables(project / "decisions.toml", "decision")
+    decision_ids = sorted(d["id"] for d in decisions if isinstance(d.get("id"), str))
+    note = f"wrote {LOCK_NAME}"
+    if gates["G14"].status == "failed":
+        # The spec changed since it was frozen. Freezing it again needs a spec-change
+        # decision that the previous freeze did not know.
+        try:
+            known = json.loads(lock.read_text(encoding="utf-8")).get("decisions", [])
+        except (json.JSONDecodeError, AttributeError, UnicodeDecodeError):
+            known = None
+        fresh = [
+            d["id"] for d in decisions
+            if d.get("kind") == "spec-change" and isinstance(d.get("id"), str)
+            and known is not None and d["id"] not in known
+        ]
+        if not fresh:
+            report(
+                "NOT_FROZEN", gates, as_json,
+                "Not frozen again: the spec changed since the last freeze and decisions.toml has no new "
+                "decision of kind spec-change, with its evidence, to account for it.",
+            )
+            return 1
+        note = f"rewrote {LOCK_NAME}; change accounted for by " + ", ".join(fresh)
+    lock.write_text(
+        json.dumps({"files": digests(project, manifest), "decisions": decision_ids}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    gates["G14"] = Gate("passed", note)
     report("FROZEN", gates, as_json)
     return 0
 

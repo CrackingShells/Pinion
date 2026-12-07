@@ -50,7 +50,7 @@ theorem clamp_exists : ClampSpec clamp where
     · rfl
 
 /-- Uniqueness: two candidates that satisfy the spec agree on every input in scope
-(lines L9 and L13). -/
+(line L13b). -/
 theorem clamp_unique {f g : Int → Int → Int → Int} (hf : ClampSpec f) (hg : ClampSpec g) :
     ∀ v lo hi, InScope lo hi → f v lo hi = g v lo hi := by
   intro v lo hi hs
@@ -61,6 +61,22 @@ theorem clamp_unique {f g : Int → Int → Int → Int} (hf : ClampSpec f) (hg 
     · have a : lo ≤ v := by omega
       have b : v ≤ hi := by omega
       rw [hf.inside v lo hi a b, hg.inside v lo hi a b]
+
+/-! ## A non-witness
+
+A plausible wrong implementation, and a proof that the spec rejects it. Without one, nothing
+shows that the spec excludes anything. -/
+
+/-- A wrong implementation: every out-of-range value gives the upper bound. -/
+def clampHi (v lo hi : Int) : Int :=
+  if lo ≤ v ∧ v ≤ hi then v else hi
+
+/-- The spec excludes it (line L9). -/
+theorem clampHi_excluded : ¬ ClampSpec clampHi := by
+  intro h
+  have := h.below (-1) 0 3 (by unfold InScope; decide) (by decide)
+  revert this
+  decide
 
 /-! ## Consequences
 

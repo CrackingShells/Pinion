@@ -1,6 +1,6 @@
 # Clamp: one worked example
 
-This folder is one small spec taken from a request to a frozen state. It is here so the
+This folder is one small spec taken from a request to a spec that passes the gates. It is here so the
 contracts in `../intent.schema.md`, `../decisions.schema.md` and `../spec-manifest.schema.md`
 can be seen in use once. Those files are the contract. This is an example, chosen because it is
 small enough to read in a few minutes, and its smallness hides most of what makes real specs
@@ -16,7 +16,8 @@ The files are best read as a sequence of events, because the order is the point.
    what kind of number, and what a reversed range gives. Both lines were born `open` and went
    to the requester, whose answers are `D1` and `D2` in `decisions.toml`. They keep
    `origin = "open"` so a reader can still see what the request left undecided.
-3. **A first formalization** (`ClampHole.lean`). Three properties: the result is in the range,
+3. **A first formalization** (`ClampHole.lean`, written down after the repair to keep the
+   record, and importing `Clamp.lean` for the model). Three properties: the result is in the range,
    a value inside the range is returned unchanged, clamping twice equals clamping once. All
    three are true and all three were proved.
 4. **The witness.** A second function, `clampHi`, returns the upper bound for every value
@@ -26,9 +27,11 @@ The files are best read as a sequence of events, because the order is the point.
 5. **The repair** (`Clamp.lean`). The spec became a predicate with one field per case,
    `ClampSpec`. `clamp_exists` shows the model satisfies it. `clamp_unique` shows any two
    functions satisfying it agree on every range in scope, which is what the first attempt could
-   not show. The three earlier properties are now consequences, proved from `ClampSpec` alone.
-6. **The gates.** From the skill's base directory:
-   `uv run scripts/gates.py check assets/clamp`.
+   not show. The three earlier properties are now consequences, proved from `ClampSpec` alone,
+   and `clampHi_excluded` shows the function from step 4 no longer satisfies the spec.
+6. **The gates.** Copy this folder somewhere outside the skill, then
+   `uv run <skill-dir>/scripts/gates.py check <the-copy>`. Running it in place leaves build
+   output inside the skill.
 
 Line `L9` needed no decision. The request had already said what a value below the range gives;
 the first formalization had understated it. Not every hole is like that. When a disagreeing
@@ -54,6 +57,11 @@ Read this before borrowing anything from the files above.
   finding the cases is the hard part of the first question.
 - **A domain where uniqueness is easy.** Integers, a total order, linear arithmetic that Lean's
   automation decides. A uniqueness proof this short says nothing about how long yours will be.
+- **A spec that is one predicate with one argument.** `ClampSpec f` has no configuration, no
+  type parameter, no hypothesis argument, and it is the whole spec. A spec with any of those,
+  or made of several predicates, is arranged differently (see `../spec-manifest.schema.md`).
+- **A model that runs.** `clamp` is three comparisons. A model that needs care to make
+  executable, or to trust by reading, is a different piece of work.
 - **A cooperative request.** One sentence, two gaps, a requester at hand. The form here is
   short; its length means nothing for another problem.
 
@@ -68,8 +76,9 @@ contracts for your own problem, and let its shape follow from the answers.
 | `intent.toml` | The form, with origins |
 | `decisions.toml` | The two decisions the request needed |
 | `spec.toml` | Where the gate runner finds the pieces |
-| `Clamp.lean` | Predicate, model, existence, uniqueness, consequences |
+| `Clamp.lean` | Predicate, model, existence, uniqueness, the excluded wrong function, consequences |
 | `ClampHole.lean` | The first attempt and the pair of functions that showed its hole. It is history, so it is not among the files `spec.toml` lists for freezing |
 | `lakefile.toml`, `lean-toolchain` | The Lake project, core Lean only |
 
-Building creates a `.lake/` directory here. It is ignored by git; delete it when you are done.
+Building in place creates `.lake/` and `lake-manifest.json` here. Both are ignored by git;
+delete them when you are done.

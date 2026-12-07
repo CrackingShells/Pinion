@@ -5,7 +5,7 @@ or when an implementation and the spec disagree.
 
 ## The spec is in Lean; the implementation is not
 
-The implementation is written in whatever language the project uses, by an agent or a person
+The implementation is written in the language the project uses, by an agent or a person
 free to make every choice the spec leaves to them: structure, idiom, performance. The spec
 constrains what the code does, and says nothing of how it is written. What connects the two is
 a check, and checks come in strengths.
@@ -15,12 +15,12 @@ a check, and checks come in strengths.
 | Rung | What connects spec and code | Buys | Costs | Status |
 |---|---|---|---|---|
 | 1 | The statements, read by the implementer | An unambiguous target | Nothing mechanical ties the code to it | argued |
-| 2 | The executable model, as an oracle for differential random testing | Agreement on very many generated inputs, in any language | A generator that reaches the interesting inputs | argued |
+| 2 | The executable model, as an oracle for differential random testing | Agreement on very many generated inputs, in any language that can exchange inputs and results with the model | A generator that reaches the interesting inputs | argued |
 | 3 | A proof that the code refines the spec | Agreement on all inputs | High effort; needs a route from the code's language into a prover | argued |
 | M | Measurement against stated budgets | Evidence on time, memory, error rates | Holds for the conditions measured | argued |
 
-Rung 2 is the default. It works for any implementation language, costs little once the model
-exists, and its failures are concrete inputs. Rung 3 is for small kernels where a missed
+Rung 2 is the default. It does not depend on the implementation language, costs little once
+the model exists and is executable, and its failures are concrete inputs. Rung 3 is for small kernels where a missed
 input is unacceptable: code written in Lean itself, or Rust brought into Lean by a
 translation tool. Rung M is not above or below the others; budgets cannot be proved, so they
 are measured, and the spec says which properties are of that kind (Q9).
@@ -50,7 +50,7 @@ timestamps or an empty batch. Bias the generator toward the cases the form's fir
 questions identified, and when a defect reaches the field that the tests missed, the lesson
 is about the generator: extend it to produce that class of input.
 
-Property-testing libraries and fuzzers exist for every mainstream language. Use them; the
+Property-testing libraries and fuzzers exist for most languages. Use one where it exists; the
 method adds only the oracle.
 
 ## When spec and implementation disagree

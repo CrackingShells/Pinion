@@ -185,7 +185,7 @@ def test_missing_uniqueness_fails_g6(project: Path) -> None:
 @needs_lean
 def test_freedom_needs_justified_decision(project: Path) -> None:
     manifest = project / "spec.toml"
-    edit(manifest, 'uniqueness = "clamp_unique"', 'freedom = "D9"')
+    edit(manifest, 'uniqueness = "clamp_unique"', 'uniqueness = "clamp_unique"\nfreedom = "D9"')
     code, first, gates = run("check", str(project))
     assert gates["G6"] == "failed", "a freedom naming no decision must not pass"
 
@@ -438,6 +438,51 @@ def test_decision_rules_are_enforced(project: Path, old: str, new: str) -> None:
     edit(project / "decisions.toml", old, new)
     code, first, gates = run("check", str(project))
     assert code == 1 and gates["G11"] == "failed"
+
+
+def test_a_freedom_does_not_replace_uniqueness(project: Path) -> None:
+    """A justified freedom with no uniqueness statement would let a spec pass that decides nothing."""
+    edit(project / "spec.toml", 'uniqueness = "clamp_unique"', 'freedom = "D2"')
+    code, first, gates = run("check", str(project))
+    assert (code, first) == (1, "RESULT=INCOMPLETE")
+
+
+@needs_lean
+def test_axiom_nobody_named_fails_g2(project: Path) -> None:
+    """An axiom the existence and uniqueness theorems do not use is still an axiom in the spec."""
+    lean = project / "Clamp.lean"
+    lean.write_text(
+        lean.read_text() + "\naxiom bad : False\ntheorem boom : (1 : Nat) = 2 := bad.elim\n"
+    )
+    code, first, gates = run("check", str(project))
+    assert (code, first) == (1, "RESULT=FAIL")
+    assert gates["G2"] == "failed"
+    edit(project / "spec.toml", "axiom_exceptions = []", 'axiom_exceptions = ["bad"]')
+    assert run("check", str(project))[1] == "RESULT=PASS"
+
+
+@needs_lean
+def test_refreeze_needs_a_new_spec_change_decision(project: Path) -> None:
+    assert run("freeze", str(project))[0] == 0
+    lean = project / "Clamp.lean"
+    lean.write_text(lean.read_text() + "\n-- changed after freeze\n")
+    code, first, _ = run("freeze", str(project))
+    assert (code, first) == (1, "RESULT=NOT_FROZEN"), "a changed spec is not frozen again without a decision"
+
+    decisions = project / "decisions.toml"
+    decisions.write_text(
+        decisions.read_text()
+        + '\n[[decision]]\nid = "D3"\nkind = "spec-change"\nholder = "requester"\n'
+        + 'justification = "The comment records a correction."\n'
+        + 'evidence = "Counterexample: v = 1, lo = 0, hi = 3."\ntaken = 2026-12-08\n'
+    )
+    code, first, gates = run("freeze", str(project))
+    assert (code, first) == (0, "RESULT=FROZEN")
+    assert run("check", str(project))[1] == "RESULT=PASS"
+
+    # The same decision does not license a second change.
+    lean.write_text(lean.read_text() + "\n-- changed again\n")
+    assert run("freeze", str(project))[1] == "RESULT=NOT_FROZEN"
 
 
 def test_broken_lock_fails_g14(project: Path) -> None:

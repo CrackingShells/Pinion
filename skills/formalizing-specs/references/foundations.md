@@ -24,7 +24,8 @@ attention pays most.
 
 When you need a notion, define it: a function, a structure, an inductive type. `axiom`
 introduces a fact Lean accepts without proof, and the gate runner fails on any axiom outside
-Lean's standard ones unless the manifest lists it as an exception. An exception should be
+Lean's standard ones, whether a checked theorem depends on it or the project merely declares
+it, unless the manifest lists it as an exception. An exception should be
 rare, traceable to a decision entry, and never used for something that could have been a
 definition or a hypothesis.
 
