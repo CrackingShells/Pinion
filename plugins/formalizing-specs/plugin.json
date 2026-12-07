@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "formalizing-specs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Alpha. Turns a request into a formal Lean 4 spec that an implementer cannot misread, checked for existence and uniqueness before any code is written.",
   "author": {
     "name": "Eliott Jacopin",
