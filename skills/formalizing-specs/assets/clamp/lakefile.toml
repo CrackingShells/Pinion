@@ -1,0 +1,5 @@
+name = "clamp"
+defaultTargets = ["Clamp"]
+
+[[lean_lib]]
+name = "Clamp"
