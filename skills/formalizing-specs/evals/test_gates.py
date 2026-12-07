@@ -271,6 +271,199 @@ def test_missing_toolchain_is_skipped_not_passed(project: Path, tmp_path: Path) 
     assert gates["G11"] == "passed"
 
 
+# --- Guards added after an adversarial review of the runner --------------------------------
+#
+# A reviewer in a separate thread obtained RESULT=PASS for projects that should not pass.
+# Each guard below reproduces one of its cases.
+
+
+@needs_lean
+def test_silenced_sorry_in_helper_fails_g1(project: Path) -> None:
+    """Only the axiom report sees this one: the warning is switched off."""
+    lean = project / "Clamp.lean"
+    edit(
+        lean,
+        "/-- Uniqueness",
+        "set_option warn.sorry false in\n"
+        "theorem helper_le (v lo : Int) (h : ¬ v < lo) : lo ≤ v := by sorry\n\n/-- Uniqueness",
+    )
+    edit(lean, HAVE_A, "have a : lo ≤ v := helper_le v lo h1")
+    code, first, gates = run("check", str(project))
+    assert (code, first) == (1, "RESULT=FAIL")
+    assert gates["G1"] == "failed"
+
+
+@needs_lean
+def test_silenced_unrelated_sorry_fails_g1(project: Path) -> None:
+    """Neither the build log nor the axiom report sees this one; the source scan does."""
+    lean = project / "Clamp.lean"
+    lean.write_text(
+        lean.read_text()
+        + "\nset_option warn.sorry false in\ntheorem unrelated : (2 : Int) + 2 = 5 := by sorry\n"
+    )
+    code, first, gates = run("check", str(project))
+    assert (code, first) == (1, "RESULT=FAIL")
+    assert gates["G1"] == "failed"
+
+
+@needs_lean
+def test_sorry_in_a_module_that_is_not_built_fails_g1(project: Path) -> None:
+    hole = project / "ClampHole.lean"
+    hole.write_text(hole.read_text() + "\ntheorem junk : (2 : Int) + 2 = 5 := by sorry\n")
+    code, first, gates = run("check", str(project))
+    assert gates["G1"] == "failed"
+
+
+@needs_lean
+def test_sorry_in_a_comment_is_not_a_sorry(project: Path) -> None:
+    lean = project / "Clamp.lean"
+    lean.write_text(lean.read_text() + "\n-- no sorry here\n/- nor a sorry\n   here -/\n")
+    code, first, gates = run("check", str(project))
+    assert (code, first) == (0, "RESULT=PASS")
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("model", '"clamp\\n"'),
+        ("existence", '"clamp_exists #exit"'),
+        ("spec", '"(fun (_ : Int → Int → Int → Int) => True)"'),
+        ("module", '"--help"'),
+        ("module", "5"),
+        ("existence", '"sorryAx _"'),
+    ],
+)
+def test_manifest_values_must_be_lean_names(project: Path, key: str, value: str) -> None:
+    """Manifest values are written into a Lean file, so only names are accepted."""
+    manifest = project / "spec.toml"
+    text = manifest.read_text()
+    current = next(l for l in text.splitlines() if l.startswith(f"{key} = "))
+    manifest.write_text(text.replace(current, f"{key} = {value}"))
+    code, first, gates = run("check", str(project))
+    assert (code, first) == (1, "RESULT=INCOMPLETE")
+    assert gates == {}
+
+
+@needs_lean
+@pytest.mark.parametrize(
+    "name", ["clamp_exists", "clamp", "ClampSpec", "InScope", "Nat", "True.intro", "ClampSpec.in_range"]
+)
+def test_uniqueness_must_be_a_theorem_about_the_spec(project: Path, name: str) -> None:
+    edit(project / "spec.toml", 'uniqueness = "clamp_unique"', f'uniqueness = "{name}"')
+    code, first, gates = run("check", str(project))
+    assert (code, first) == (1, "RESULT=FAIL")
+    assert gates["G6"] == "failed"
+
+
+@needs_lean
+def test_existence_must_be_a_theorem_at_the_spec_type(project: Path) -> None:
+    edit(project / "spec.toml", 'existence = "clamp_exists"', 'existence = "True.intro"')
+    code, first, gates = run("check", str(project))
+    assert (code, first) == (1, "RESULT=FAIL")
+    assert gates["G5"] == "failed"
+
+
+@needs_lean
+@pytest.mark.parametrize(
+    "file, old, new",
+    [
+        ("spec.toml", "axiom_exceptions = []", 'axiom_exceptions = ["cheat"]'),
+        ("decisions.toml", 'kind = "assumption"', 'kind = "ambiguity"'),
+    ],
+)
+def test_manifest_and_decisions_are_frozen_too(project: Path, file: str, old: str, new: str) -> None:
+    assert run("freeze", str(project))[0] == 0
+    edit(project / file, old, new)
+    code, first, gates = run("check", str(project))
+    assert (code, first) == (1, "RESULT=FAIL")
+    assert gates["G14"] == "failed"
+
+
+@pytest.mark.parametrize(
+    "files",
+    ['["nothing.lean"]', '["Clamp.lean", "nothing.lean"]', '"Clamp.lean"', '["Clamp.lean", "../outside.txt"]', '["ClampHole.lean"]', "[]"],
+)
+def test_files_must_be_real_and_include_the_module(project: Path, files: str) -> None:
+    (project.parent / "outside.txt").write_text("outside")
+    edit(project / "spec.toml", 'files = ["Clamp.lean"]', f"files = {files}")
+    for command in ("check", "freeze"):
+        code, first, gates = run(command, str(project))
+        assert code == 1 and first in ("RESULT=INCOMPLETE", "RESULT=NOT_FROZEN")
+    assert not (project / "spec.lock").exists()
+
+
+@pytest.mark.parametrize(
+    "file, text",
+    [
+        ("decisions.toml", '[decision]\nid = "D1"\n'),
+        ("intent.toml", "line = [1]\n"),
+        ("intent.toml", "this is not toml ["),
+    ],
+)
+def test_malformed_files_give_a_verdict_not_a_traceback(project: Path, file: str, text: str) -> None:
+    (project / file).write_text(text)
+    proc = subprocess.run([sys.executable, str(GATES), "check", str(project)], capture_output=True, text=True)
+    assert proc.returncode == 1
+    assert proc.stdout.splitlines()[0] == "RESULT=INCOMPLETE"
+    assert "Traceback" not in proc.stderr
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ('id = "L2"', 'id = "L1"'),
+        ('origin = "stated"', 'origin = "wishful"'),
+        ('question = "Q9"', 'question = "Q99"'),
+        ('zone = "rationale"', 'zone = "banana"'),
+        ('decision = "D1"', 'decision = ["D1"]'),
+        ('origin = "inferred"\nstatus = "resolved"', 'origin = "inferred"\nstatus = "resolved"\ndecision = "D99"'),
+    ],
+)
+def test_form_rules_are_enforced(project: Path, old: str, new: str) -> None:
+    edit(project / "intent.toml", old, new)
+    code, first, gates = run("check", str(project))
+    assert code == 1 and gates["G11"] == "failed"
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ('kind = "assumption"', 'kind = "bogus"'),
+        ('id = "D2"', 'id = "D1"'),
+        ('holder = "requester"\n', ""),
+        ('kind = "ambiguity"', 'kind = "spec-change"'),
+    ],
+)
+def test_decision_rules_are_enforced(project: Path, old: str, new: str) -> None:
+    edit(project / "decisions.toml", old, new)
+    code, first, gates = run("check", str(project))
+    assert code == 1 and gates["G11"] == "failed"
+
+
+def test_broken_lock_fails_g14(project: Path) -> None:
+    (project / "spec.lock").write_text('{"files": []}')
+    code, first, gates = run("check", str(project))
+    assert code == 1 and gates["G14"] == "failed"
+
+
+def test_json_output_matches_the_verdict(project: Path, tmp_path: Path) -> None:
+    import json
+
+    edit(project / "intent.toml", 'decision = "D1"', 'decision = "D99"')
+    proc = subprocess.run(
+        [sys.executable, str(GATES), "check", str(project), "--json"], capture_output=True, text=True
+    )
+    data = json.loads(proc.stdout)
+    assert proc.returncode == 1 and data["result"] in ("FAIL", "INCOMPLETE")
+    assert data["gates"]["G11"]["status"] == "failed"
+
+    (project / "spec.toml").write_text("module = 5\n")
+    proc = subprocess.run(
+        [sys.executable, str(GATES), "check", str(project), "--json"], capture_output=True, text=True
+    )
+    assert json.loads(proc.stdout)["result"] == "INCOMPLETE"
+
+
 def test_bad_argument_exits_64() -> None:
     assert run("--no-such-flag")[0] == 64
     assert run("check")[0] == 64

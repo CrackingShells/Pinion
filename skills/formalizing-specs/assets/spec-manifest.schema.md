@@ -28,11 +28,28 @@ equivalence.
 
 ## What the runner does with it
 
-`gates.py check <project-dir>` builds the project, asks Lean which axioms `existence` and
-`uniqueness` depend on, checks that `existence` has the type `<spec> <model>`, and checks the
-form and the decision log. `gates.py freeze <project-dir>` records a hash of `files` and of
-`intent.toml` in `spec.lock`; after that, `check` fails if they changed.
+`gates.py check <project-dir>` builds the module, asks Lean which axioms `existence` and
+`uniqueness` depend on, checks that `existence` is a theorem of type `<spec> <model>` and that
+`uniqueness` is a different theorem that assumes `<spec>` of two candidates, looks for `sorry`
+in every Lean file of the project, and checks the form and the decision log.
+`gates.py freeze <project-dir>` records a hash of `files`, `spec.toml`, `intent.toml` and
+`decisions.toml` in `spec.lock`; after that, `check` fails if any of them changed.
 
-The runner does not check that the uniqueness theorem's statement has the right shape. A
-theorem named in `uniqueness` that says something weaker would pass. Reading that statement is
-part of review.
+Constraints the runner puts on this file:
+
+- `module`, `spec`, `model`, `existence` and `uniqueness` are Lean names (letters, digits,
+  underscores, dots). They are written into a Lean file, so a term or anything with a space is
+  refused.
+- Every entry of `files` is a file inside the project, and the source of `module` is among
+  them. Otherwise the spec could change after freeze without being noticed.
+
+What the runner does not check:
+
+- Whether the uniqueness theorem's statement is strong enough. A theorem that assumes the
+  spec of two candidates and concludes something weaker than agreement in scope passes.
+- Whether the spec predicate says anything. A predicate that is trivially true passes.
+- Whether the names in `traces_to` exist in Lean.
+- Declarations added by metaprogramming with kernel checking turned off. An independent
+  kernel replay is the stronger check and is not run.
+
+Reading the statements named here is part of review.

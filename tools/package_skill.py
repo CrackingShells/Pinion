@@ -21,10 +21,12 @@ from quick_validate import validate_skill
 import zipfile
 
 # Patterns to exclude when packaging skills.
-EXCLUDE_DIRS = {"__pycache__", "node_modules", "target"}
+# `.lake` is Lean's build cache: a skill that ships a Lake project must not ship its build.
+EXCLUDE_DIRS = {"__pycache__", "node_modules", "target", ".lake"}
 EXCLUDE_GLOBS = {"*.pyc"}
 # Release plumbing (package.json, .releaserc.js, CHANGELOG.md) stays in the repository.
-EXCLUDE_FILES = {".DS_Store", "package.json", ".releaserc.js", "CHANGELOG.md"}
+# lake-manifest.json and spec.lock are written by a Lean build and by a gate run.
+EXCLUDE_FILES = {".DS_Store", "package.json", ".releaserc.js", "CHANGELOG.md", "lake-manifest.json", "spec.lock"}
 # Directories excluded only at the skill root (not when nested deeper).
 ROOT_EXCLUDE_DIRS = {"evals"}
 

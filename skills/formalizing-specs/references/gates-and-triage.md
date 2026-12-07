@@ -40,6 +40,13 @@ checked.
 
 The script leaves a `.lake/` build directory in the project. Delete it when you are done.
 
+PASS means the scripted gates passed, and no more. The script cannot tell whether the
+uniqueness statement is strong enough, whether the predicate says anything, or whether the
+names in `traces_to` exist; and a declaration slipped into Lean's environment by
+metaprogramming with kernel checking turned off would not show in its axiom report. Those are
+for the reader gates and the reviewer. A spec with `RESULT=PASS` and no review has had half
+its checks.
+
 ## The catalog
 
 "Script" means `gates.py` runs it. For the others, the last column says how to check by hand
@@ -52,12 +59,12 @@ until a script does.
 | G3 | Every example from the request compiles as a corollary | Reader | argued | One `theorem` or `example` per example given, proved from the spec predicate |
 | G4 | Every assumption about the outside world has a concrete instance | Reader | argued | For each assumption structure, find the instance and its proof |
 | G5 | Existence: the model satisfies the spec | Script | argued | |
-| G6 | Uniqueness proved, or a freedom justified | Script, in part | argued | The script checks the theorem exists and is clean. Read its statement: scope, hypotheses, conclusion |
+| G6 | Uniqueness proved, or a freedom justified | Script, in part | argued | The script checks that it is a clean theorem assuming the spec of two candidates. Read its statement: scope, hypotheses, conclusion |
 | G7 | Properties are stated over a case type where cases exist | Reader | argued | Look for cases that live only in prose or in the order of `if` branches |
 | G8 | Coverage in both directions | Reader | argued | Walk `traces_to` for each formal line; then list top-level statements and find each one's line |
 | G9 | Totality | Reader | argued | For each input type, account for every value: in scope, rejected, or undefined by decision |
 | G10 | Controlled text and Lean agree | Not available | argued | Compare each formal line's sentence with its statement, by reading |
-| G11 | No open form line, no dangling decision | Script | argued | |
+| G11 | The form and the decision log are well formed, with no open line and no dangling decision | Script | argued | |
 | G12 | No definition unreachable from a top-level statement | Reader | argued | A definition nothing uses is either dead or a missing statement |
 | G13 | Each property is needed | Optional | argued | For a property, a candidate satisfying all the others and not it |
 | G14 | Spec files unchanged since freeze | Script | argued | |
@@ -110,5 +117,5 @@ request that generates open lines indefinitely is usually several requests, or o
 scope was never agreed.
 
 Then freeze: `gates.py freeze` refuses unless the scripted gates pass, and records hashes of
-the spec files and the form. From then on the spec changes only through a `spec-change`
+the spec files, the manifest, the form and the decision log. From then on the spec changes only through a `spec-change`
 decision.
