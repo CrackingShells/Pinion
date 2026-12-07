@@ -19,7 +19,7 @@ The file is a list of `[[line]]` tables.
 | `text` | yes | One sentence | The answer itself |
 | `origin` | yes | `stated`, `inferred`, `open`, `gate` | How the line was born (below). It never changes afterwards |
 | `status` | yes | `open` or `resolved` | Whether the line still blocks the freeze |
-| `decision` | when resolved from `open` or `gate` | A decision `id` | Points to the entry in `decisions.toml` that settled it |
+| `decision` | when resolved from `open` | A decision `id` | Points to the entry in `decisions.toml` that settled it |
 | `traces_to` | no | List of Lean names | The top-level statements that carry this line |
 
 ## Origins
@@ -39,8 +39,12 @@ what the request left undecided, which is what a later reader most needs to know
 
 - Every `id` is unique.
 - Every line has exactly one `origin` from the list.
-- A line with `origin` `open` or `gate` and `status = "resolved"` names a `decision` that exists
-  in `decisions.toml`.
+- A line with `origin = "open"` and `status = "resolved"` names a `decision` that exists in
+  `decisions.toml`: something was undecided, so someone decided.
+- A line with `origin = "gate"` and `status = "resolved"` names a `decision`, or lists in
+  `traces_to` the statement that closed it. A gate can expose a formalization that understated
+  the request, which is repaired without any new choice.
+- Any `decision` a line names exists in `decisions.toml`.
 - A line with `origin` `stated` or `inferred` has `status = "resolved"` unless a review reopened it.
 - No line has `status = "open"` when the spec is frozen.
 

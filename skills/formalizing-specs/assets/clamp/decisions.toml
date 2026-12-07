@@ -1,0 +1,18 @@
+# Decision log for the clamp example.
+#
+# Both entries answer lines the request left open. In this example the holder is
+# the requester; in a project it is whoever has authority for the scope.
+
+[[decision]]
+id = "D1"
+kind = "assumption"
+holder = "requester"
+justification = "The caller clamps indices, which are whole numbers. Integers have a total order, which the three cases rely on. A number type where two values can be incomparable (floating point with NaN) would need its own decision about what those values give."
+taken = 2026-12-07
+
+[[decision]]
+id = "D2"
+kind = "ambiguity"
+holder = "requester"
+justification = "The request does not say what a reversed range gives. Three readings were possible: swap the bounds, return one of them, or leave it outside the spec. A caller holding a reversed range has a defect upstream, and any chosen result would hide it, so the spec covers only ranges whose lower bound does not exceed the upper. Callers must establish that condition."
+taken = 2026-12-07
