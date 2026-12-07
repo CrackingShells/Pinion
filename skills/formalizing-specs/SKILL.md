@@ -122,10 +122,15 @@ with the signal that you are breaking it.
 
 ## How much to trust each rule
 
-The rule tables in the references carry a status column: `argued` for a rule that rests on
-reasoning, `tested` for one that a run on a project has supported, with a pointer to that run.
-Weigh a rule accordingly. When a run contradicts an argued rule, follow what the run showed
-and say so; the rule is then rewritten or removed, not kept with a caveat. Catalogs in the
+This skill is an alpha release. Its rules come from a worked-out argument and we expect them
+to hold, but it has had little use on real projects so far, and use is what will confirm or
+correct them. The status column in the references' rule tables keeps track of that: `argued`
+for a rule that rests on reasoning, `tested` for one that a run on a project has supported,
+with a pointer to that run.
+
+Follow an argued rule as you would any other; the status says where evidence is still owed,
+not that the rule is doubtful. When a run contradicts one, follow what the run showed and say
+so; the rule is then rewritten or removed, not kept with a caveat. Catalogs in the
 references (failure modes, gates, places to look) are samples: look for the case they do not
 name.
 
