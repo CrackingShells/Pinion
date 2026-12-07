@@ -1,0 +1,169 @@
+# Intent form for the clamp example.
+#
+# Request, as received:
+#   "Clamp a number to a range: inside the range gives the number, below gives the
+#    lower bound, above gives the upper bound."
+#
+# The form is kept as it grew. Lines born `open` or `gate` keep that origin after
+# they were settled, so the first pass stays visible.
+
+# --- Q1: what does it let us distinguish? -------------------------------------
+
+[[line]]
+id = "L1"
+question = "Q1"
+zone = "formal"
+text = "A value below the range gives the lower bound."
+origin = "stated"
+status = "resolved"
+traces_to = ["ClampSpec.below"]
+
+[[line]]
+id = "L2"
+question = "Q1"
+zone = "formal"
+text = "A value inside the range gives the value itself."
+origin = "stated"
+status = "resolved"
+traces_to = ["ClampSpec.inside"]
+
+[[line]]
+id = "L3"
+question = "Q1"
+zone = "formal"
+text = "A value above the range gives the upper bound."
+origin = "stated"
+status = "resolved"
+traces_to = ["ClampSpec.above"]
+
+# --- Q2: what should follow, and what must not? -------------------------------
+
+[[line]]
+id = "L4"
+question = "Q2"
+zone = "formal"
+text = "The result is always inside the range."
+origin = "inferred"
+status = "resolved"
+traces_to = ["ClampSpec.in_range"]
+
+[[line]]
+id = "L5"
+question = "Q2"
+zone = "formal"
+text = "It must not follow that the result always equals the value."
+origin = "inferred"
+status = "resolved"
+traces_to = ["ClampSpec.not_identity"]
+
+# --- Q3: what does it assume about the world? ---------------------------------
+
+[[line]]
+id = "L6"
+question = "Q3"
+zone = "formal"
+text = "The numbers are integers."
+origin = "open"
+status = "resolved"
+decision = "D1"
+traces_to = ["ClampSpec"]  # carried by the signature of the candidate
+
+[[line]]
+id = "L7"
+question = "Q3"
+zone = "formal"
+text = "A range whose lower bound exceeds its upper bound is out of scope: the spec says nothing about the result."
+origin = "open"
+status = "resolved"
+decision = "D2"
+traces_to = ["InScope", "ClampSpec.below", "ClampSpec.above", "ClampSpec.silent_out_of_scope"]
+
+# --- Q4: does it have a witness and a non-witness? ----------------------------
+
+[[line]]
+id = "L8"
+question = "Q4"
+zone = "formal"
+text = "At least one function satisfies the spec."
+origin = "inferred"
+status = "resolved"
+traces_to = ["clamp_exists"]
+
+[[line]]
+id = "L9"
+question = "Q4"
+zone = "formal"
+text = "The function that returns the upper bound for every out-of-range value is excluded."
+origin = "gate"
+status = "resolved"
+traces_to = ["ClampSpec.below", "clampHi_excluded"]  # the second is in ClampHole.lean
+
+# --- Q5: what is its role? -----------------------------------------------------
+
+[[line]]
+id = "L10"
+question = "Q5"
+zone = "rationale"
+text = "The scope condition is load-bearing: without it the below and above cases can both apply."
+origin = "inferred"
+status = "resolved"
+
+[[line]]
+id = "L10b"
+question = "Q5"
+zone = "rationale"
+text = "The choice of integers is provisional: any total order would serve."
+origin = "inferred"
+status = "resolved"
+
+# --- Q6: state and time --------------------------------------------------------
+
+[[line]]
+id = "L11"
+question = "Q6"
+zone = "formal"
+text = "The result depends only on the three arguments."
+origin = "inferred"
+status = "resolved"
+traces_to = ["ClampSpec"]  # carried by the signature of the candidate
+
+# --- Q7: relations between calls ----------------------------------------------
+
+[[line]]
+id = "L12"
+question = "Q7"
+zone = "formal"
+text = "Clamping an already clamped value to the same range changes nothing."
+origin = "inferred"
+status = "resolved"
+traces_to = ["ClampSpec.idempotent"]
+
+# --- Q8: observable and free ---------------------------------------------------
+
+[[line]]
+id = "L13"
+question = "Q8"
+zone = "formal"
+text = "Only the returned number is observable."
+origin = "inferred"
+status = "resolved"
+traces_to = ["ClampSpec"]  # carried by the signature of the candidate
+
+[[line]]
+id = "L13b"
+question = "Q8"
+zone = "formal"
+text = "Nothing about the result is left free in scope."
+origin = "inferred"
+status = "resolved"
+traces_to = ["clamp_unique"]
+
+# --- Q9: budgets ----------------------------------------------------------------
+
+[[line]]
+id = "L14"
+question = "Q9"
+zone = "rationale"
+text = "No budget is stated."
+origin = "inferred"
+status = "resolved"

@@ -1,0 +1,21 @@
+{
+  "name": "formalizing-specs",
+  "displayName": "Formalizing Specs",
+  "version": "0.0.0",
+  "description": "Alpha. Turns a request into a formal Lean 4 spec that an implementer cannot misread, checked for existence and uniqueness before any code is written.",
+  "author": {
+    "name": "Eliott Jacopin",
+    "email": "eliott.jacopin@riken.jp"
+  },
+  "homepage": "https://github.com/CrackingShells/Pinion",
+  "repository": "https://github.com/CrackingShells/Pinion",
+  "license": "AGPL-3.0-or-later",
+  "keywords": [
+    "specification",
+    "lean",
+    "formal-methods",
+    "verification",
+    "agents"
+  ],
+  "skills": "./skills/"
+}

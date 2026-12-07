@@ -42,6 +42,16 @@
       "skills": "./skills/",
       "keywords": ["testing", "tdd", "statistics", "experiment-design", "agents"],
       "codex": { "category": "Developer Tools" }
+    },
+    {
+      "name": "formalizing-specs",
+      "dir": "plugins/formalizing-specs",
+      "displayName": "Formalizing Specs",
+      "description": "Alpha. Turns a request into a formal Lean 4 spec that an implementer cannot misread, checked for existence and uniqueness before any code is written.",
+      "version_from": "package.json:skills/formalizing-specs/package.json",
+      "skills": "./skills/",
+      "keywords": ["specification", "lean", "formal-methods", "verification", "agents"],
+      "codex": { "category": "Developer Tools" }
     }
   ]
 }
