@@ -11,12 +11,13 @@ A pinion is a bird's outer wing, the feathers that drive its flight, and also th
 | Skill | What it does |
 |:------|:-------------|
 | [`designing-tests`](skills/designing-tests/SKILL.md) | Designs tests before they are written, in both senses: software tests, each given a role (guard, confirm or probe) and a scope so the suite stays small and every test can fail; and statistical tests, designed with the experiment that feeds them, from hypotheses and test choice to sample size, a data contract and figures that show the result whether good or bad. |
+| [`formalizing-specs`](skills/formalizing-specs/SKILL.md) | **Alpha.** Turns a request into a formal specification in Lean 4 before any implementation is written: an intent form that marks what was stated, inferred or left open, a log of the choices the request did not make, a spec with an existence and a uniqueness theorem so that a spec which proves but does not determine the behaviour is caught, and a gate runner for the mechanical checks. |
 | [`spawning-agent-plugins`](skills/spawning-agent-plugins/SKILL.md) | Turns a repository's skills, MCP server or hooks into plugins that Claude Code, Codex and Agent Plugins 1.0 clients can install from GitHub, generated from one spec and checked for drift that no loader reports. |
 | [`waiting-on-processes`](skills/waiting-on-processes/SKILL.md) | Writes waits and watches in Claude Code that end by themselves and catch failures, for servers, builds, test runs, cluster jobs, CI checks and log lines, with a scheduled sweep that stops stray processes. |
 
 ## Installation
 
-All three skills are listed in the [Nest](https://github.com/CrackingShells/Nest) marketplace and install from this repository's `plugins/` directory:
+The skills are listed in the [Nest](https://github.com/CrackingShells/Nest) marketplace and install from this repository's `plugins/` directory:
 
 ```bash
 claude plugin marketplace add CrackingShells/Nest

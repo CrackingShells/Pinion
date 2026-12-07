@@ -1,0 +1,9 @@
+# Spec manifest for the clamp example. Fields are described in ../spec-manifest.schema.md.
+
+module = "Clamp"
+spec = "ClampSpec"
+model = "clamp"
+existence = "clamp_exists"
+uniqueness = "clamp_unique"
+files = ["Clamp.lean"]
+axiom_exceptions = []
