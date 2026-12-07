@@ -32,9 +32,9 @@ Ship `skills/formalizing-specs` at 0.1.0 (alpha): procedure, references, a compi
 ## Status
 ```mermaid
 graph TD
-    contracts[Contracts and clamp form files]:::planned
-    clamp_lean[Clamp Lean example]:::planned
-    build[Build]:::planned
+    contracts[Contracts and clamp form files]:::done
+    clamp_lean[Clamp Lean example]:::done
+    build[Build]:::done
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -45,9 +45,9 @@ graph TD
 ## Nodes
 | Node | Type | Status |
 |:-----|:-----|:-------|
-| `contracts.md` | 📄 Leaf Task | ⬜ Planned |
-| `clamp_lean.md` | 📄 Leaf Task | ⬜ Planned |
-| `build/` | 📁 Directory | ⬜ Planned |
+| `contracts.md` | 📄 Leaf Task | ✅ Done |
+| `clamp_lean.md` | 📄 Leaf Task | ✅ Done |
+| `build/` | 📁 Directory | ✅ Done |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |

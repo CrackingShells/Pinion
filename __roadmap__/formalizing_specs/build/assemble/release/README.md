@@ -21,10 +21,10 @@ Register the plugin, set up 0.x releases, review the whole skill against the rep
 ## Status
 ```mermaid
 graph TD
-    registration[Registration and 0.x release config]:::planned
-    consistency_review[Consistency review]:::planned
-    study_plan[Candler study plan]:::planned
-    listing[Listing]:::planned
+    registration[Registration and 0.x release config]:::done
+    consistency_review[Consistency review]:::done
+    study_plan[Candler study plan]:::done
+    listing[Listing]:::done
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -35,10 +35,10 @@ graph TD
 ## Nodes
 | Node | Type | Status |
 |:-----|:-----|:-------|
-| `registration.md` | 📄 Leaf Task | ⬜ Planned |
-| `consistency_review.md` | 📄 Leaf Task | ⬜ Planned |
-| `study_plan.md` | 📄 Leaf Task | ⬜ Planned |
-| `listing/` | 📁 Directory | ⬜ Planned |
+| `registration.md` | 📄 Leaf Task | ✅ Done |
+| `consistency_review.md` | 📄 Leaf Task | ✅ Done |
+| `study_plan.md` | 📄 Leaf Task | ✅ Done |
+| `listing/` | 📁 Directory | ✅ Done |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |

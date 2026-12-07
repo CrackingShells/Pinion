@@ -16,8 +16,8 @@ Write `SKILL.md` so that it routes to every reference and names the runner's com
 ## Status
 ```mermaid
 graph TD
-    root_skill[Root skill]:::planned
-    release[Release]:::planned
+    root_skill[Root skill]:::done
+    release[Release]:::done
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -28,8 +28,8 @@ graph TD
 ## Nodes
 | Node | Type | Status |
 |:-----|:-----|:-------|
-| `root_skill.md` | 📄 Leaf Task | ⬜ Planned |
-| `release/` | 📁 Directory | ⬜ Planned |
+| `root_skill.md` | 📄 Leaf Task | ✅ Done |
+| `release/` | 📁 Directory | ✅ Done |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |

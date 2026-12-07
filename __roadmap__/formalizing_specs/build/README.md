@@ -16,9 +16,9 @@ Build the mechanical part (the gate runner, guarded) and the judgement part (the
 ## Status
 ```mermaid
 graph TD
-    gate_runner[Gate runner]:::planned
-    references[References]:::planned
-    assemble[Assemble]:::planned
+    gate_runner[Gate runner]:::done
+    references[References]:::done
+    assemble[Assemble]:::done
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -29,9 +29,9 @@ graph TD
 ## Nodes
 | Node | Type | Status |
 |:-----|:-----|:-------|
-| `gate_runner.md` | 📄 Leaf Task | ⬜ Planned |
-| `references.md` | 📄 Leaf Task | ⬜ Planned |
-| `assemble/` | 📁 Directory | ⬜ Planned |
+| `gate_runner.md` | 📄 Leaf Task | ✅ Done |
+| `references.md` | 📄 Leaf Task | ✅ Done |
+| `assemble/` | 📁 Directory | ✅ Done |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |

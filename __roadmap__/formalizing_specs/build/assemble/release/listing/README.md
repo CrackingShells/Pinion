@@ -16,7 +16,7 @@ Prepare the Nest listing on a branch that is held until the Pinion release is on
 ## Status
 ```mermaid
 graph TD
-    nest_listing[Nest listing]:::planned
+    nest_listing[Nest listing]:::done
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -27,7 +27,7 @@ graph TD
 ## Nodes
 | Node | Type | Status |
 |:-----|:-----|:-------|
-| `nest_listing.md` | 📄 Leaf Task | ⬜ Planned |
+| `nest_listing.md` | 📄 Leaf Task | ✅ Done |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |
