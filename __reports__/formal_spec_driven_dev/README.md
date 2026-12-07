@@ -16,7 +16,15 @@ from AWS Cedar, what to reuse and what to build).
 
 ## Status
 
-- Every decision is argued from discussion. None has been tested on a project.
-- The Lean sketches were not compiled.
-- Five decisions are open; they are listed in the skill packaging report.
-- Next step: skill 0.1, then a trial on the profiler core.
+- The reports record decisions argued from discussion. They are not revised here; where the
+  skill departs from them, the skill is current.
+- The skill exists: `skills/formalizing-specs`, first release 0.1.0 (alpha). Its `clamp`
+  example compiles, and its gate runner covers G1, G2, G5, G6, G11 and G14. The Lean sketches
+  inside the reports themselves were not compiled.
+- Of the five open decisions in the skill packaging report, the name is settled
+  (`formalizing-specs`); the loop host, the trial's folder, the question grid and the
+  controlled-language tool remain open.
+- The work plan is in `__roadmap__/formalizing_specs/`.
+- Next steps: a trial on the profiler core, and the Candler study of the skill (its analysis
+  plan is on branch `study/formalizing-specs-candler`, not merged; nothing is run before
+  Candler v0.22.0).
