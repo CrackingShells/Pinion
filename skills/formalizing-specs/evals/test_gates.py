@@ -211,10 +211,11 @@ def test_freedom_needs_justified_decision(project: Path) -> None:
 
 
 def test_open_line_fails_g11(project: Path) -> None:
+    # An inferred line reopened by a review: no other rule of G11 applies to it.
     edit(
         project / "intent.toml",
-        'origin = "open"\nstatus = "resolved"\ndecision = "D1"',
-        'origin = "open"\nstatus = "open"',
+        'origin = "inferred"\nstatus = "resolved"',
+        'origin = "inferred"\nstatus = "open"',
     )
     code, first, gates = run("check", str(project))
     assert code == 1 and first != "RESULT=PASS"
