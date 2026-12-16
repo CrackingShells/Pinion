@@ -39,6 +39,8 @@ __all__ = [
     "resolve_entry_dir",
     "write_legacy_pinned_marketplaces",
     "strip_json_key",
+    "set_json_key",
+    "append_marketplace_entry",
     "without",
     "CLAUDE_MARKETPLACE",
     "CODEX_MARKETPLACE",
@@ -119,18 +121,20 @@ def marketplace_entries(root: Path, ecosystem: str) -> dict:
     return {entry["name"]: entry for entry in data["plugins"]}
 
 
-def resolve_entry_dir(root: Path, source) -> Path | None:
-    """Where a host would look for a plugin whose marketplace `source` is `source`, for a
-    marketplace added from the checkout `root`; None when the source does not resolve to a
-    directory inside that checkout.
+def resolve_entry_dir(root: Path, source, ecosystem: str) -> Path | None:
+    """Where the `ecosystem` host ("claude" or "codex") would look for a plugin whose marketplace
+    `source` is `source`, for a marketplace added from the checkout `root`; None when the source
+    does not resolve to a directory inside that checkout.
 
-    Written from the hosts' documented shapes, not from the checker: a `"./x"` string, or a
-    dict whose `source` is `local` with a `path`. Anything else, `git-subdir` or any dict
-    carrying a `url`, clones another repository and so is not local.
+    Written from the hosts' documented shapes, not from the checker. Claude Code accepts a
+    `"./x"` string, or a dict whose `source` is `local` with a `path`. Codex accepts only the
+    dict. Anything else, `git-subdir` or any dict carrying a `url`, clones another repository
+    and so is not local.
     """
-    if isinstance(source, str):
+    is_dict = isinstance(source, dict)
+    if isinstance(source, str) and ecosystem == "claude":
         rel = source
-    elif isinstance(source, dict) and source.get("source") == "local" and "url" not in source:
+    elif is_dict and source.get("source") == "local" and "url" not in source:
         rel = source.get("path")
     else:
         return None
@@ -180,6 +184,27 @@ def strip_json_key(root: Path, rel: str, key: str) -> None:
     data = json.loads(path.read_text())
     del data[key]
     path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def set_json_key(root: Path, rel: str, key: str, value) -> None:
+    """Rewrite the JSON object at `root/rel` with its top-level `key` set to `value`."""
+    path = root / rel
+    data = json.loads(path.read_text())
+    data[key] = value
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def append_marketplace_entry(root: Path, rel: str, entry: dict) -> None:
+    """Append `entry` to the `plugins` list of the marketplace file at `root/rel`."""
+    path = root / rel
+    data = json.loads(path.read_text())
+    data["plugins"].append(entry)
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def pytest_report_header(config) -> str | None:
+    """Name the scripts under test when `SPAWN_SCRIPTS_DIR` moved them off the skill's own."""
+    return f"spawn scripts under test: {SCRIPTS_DIR} (SPAWN_SCRIPTS_DIR)" if os.environ.get("SPAWN_SCRIPTS_DIR") else None
 
 
 def pytest_configure(config) -> None:
