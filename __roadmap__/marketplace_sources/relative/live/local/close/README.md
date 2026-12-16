@@ -19,7 +19,7 @@ graph TD
     trial_matrix[Trial matrix]:::done
     pinion_dogfood[Pinion dogfood]:::done
     fork_check[Fork-branch check]:::planned
-    review_fixes[Integration review fixes]:::amendment
+    review_fixes[Integration review fixes]:::done
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -33,7 +33,7 @@ graph TD
 | `trial_matrix.md` | 📄 Leaf Task | ✅ Done |
 | `pinion_dogfood.md` | 📄 Leaf Task | ✅ Done |
 | `fork_check.md` | 📄 Leaf Task | ⬜ Planned |
-| `review_fixes.md` | 📄 Leaf Task | 🔵 Amendment |
+| `review_fixes.md` | 📄 Leaf Task | ✅ Done |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |
@@ -45,3 +45,4 @@ graph TD
 |:-----|:-------|:--------|:------|
 | `pinion_dogfood.md` | task/marketplace_sources-pinion_dogfood | 2 | spawn changed only plugin.spec.json and .gitignore; both paths ignored and untracked; checker ok; claude plugin validate passed; all four plugins installed from pinion-local in both hosts, 16/16 SKILL.md sha256 match; SKILL.md 'Test a checkout' commands worked as written; coordinator regenerated pinion-local in the integration worktree after merge (ignored, checker ok) |
 | `trial_matrix.md` | task/marketplace_sources-trial_matrix | 1 | 10 rows, 30/30 pairs, every phase as expected in both hosts; upgrade path: traps.md text worked as written (D1 wording nit); three live-suite coverage gaps noted as optional, not blocking |
+| `review_fixes.md` | task/marketplace_sources-trap_wording, task/marketplace_sources-fresh_clone | 2 | D1 wording merged at the lane 1 branch point (9d47eeb), fresh-clone fix at the lane 2 point (close-level-3 commit); history rebuilt with rebase --rebase-merges so each stacked PR ships correct; fresh-clone guard seen red on the merged lane 2 code and under its mutation; fresh clone with Pinion's spec: two notes, ok, rc=0 |
