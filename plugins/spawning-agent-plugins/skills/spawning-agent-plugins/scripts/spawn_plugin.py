@@ -335,26 +335,19 @@ def build_claude_plugin(spec: dict, version: str) -> dict:
     return out
 
 
-def _git_clone_url(repository: str | None, dir_: str) -> str:
-    if not repository:
-        _die(f"a plugin at {dir_!r} needs a `repository` to build its marketplace source (git-subdir)")
-    return repository if repository.endswith(".git") else repository + ".git"
+def _claude_source(dir_: str):
+    """A path relative to the marketplace root, `"./"` or `"./<dir>"`, for the root plugin, a
+    sibling and a dev plugin alike. A same-repo marketplace must resolve inside the checkout it
+    was added from: a source that clones the repository clones its default branch instead, so an
+    install from a fork, a branch or a local path silently gets upstream's copy (or fails)."""
+    return f"./{dir_}" if dir_ else "./"
 
 
-def _claude_source(dir_: str, repository: str | None):
-    """A root plugin (`dir_ == ""`) is a plain relative path; a subdirectory plugin uses
-    the `git-subdir` source shape (`url` + `path`), the only one that names a subdirectory."""
-    if not dir_:
-        return "./"
-    return {"source": "git-subdir", "url": _git_clone_url(repository, dir_), "path": f"./{dir_}"}
-
-
-def _codex_source(dir_: str, repository: str | None) -> dict:
-    """Codex has no `github`-style shorthand, so a subdirectory source is the identical
-    `git-subdir`/`url`/`path` shape Claude Code uses; the root case stays `local`."""
-    if not dir_:
-        return {"source": "local", "path": "./"}
-    return {"source": "git-subdir", "url": _git_clone_url(repository, dir_), "path": f"./{dir_}"}
+def _codex_source(dir_: str) -> dict:
+    """Codex has no relative-string shorthand, so the same relative path goes in a `local`
+    source. Root and siblings share one kind and differ only in `path`, for the reason
+    `_claude_source` gives."""
+    return {"source": "local", "path": _claude_source(dir_)}
 
 
 def build_claude_marketplace(spec: dict, entries: list[tuple[dict, str]]) -> dict:
@@ -374,7 +367,7 @@ def build_claude_marketplace(spec: dict, entries: list[tuple[dict, str]]) -> dic
     out["plugins"] = [
         {
             "name": entry["name"],
-            "source": _claude_source(entry.get("dir", ""), entry.get("repository") or spec.get("repository")),
+            "source": _claude_source(entry.get("dir", "")),
             "description": entry["description"],
         }
         for entry, _ in entries
@@ -386,7 +379,7 @@ def build_claude_marketplace(spec: dict, entries: list[tuple[dict, str]]) -> dic
             out["plugins"].append(
                 {
                     "name": dev["name"],
-                    "source": _claude_source(ddir, entry.get("repository") or spec.get("repository")),
+                    "source": _claude_source(ddir),
                     "description": dev.get("marketplace_description", dev["description"]),
                 }
             )
@@ -402,7 +395,7 @@ def build_codex_marketplace(spec: dict, entries: list[tuple[dict, str]]) -> dict
         "plugins": [
             {
                 "name": entry["name"],
-                "source": _codex_source(entry.get("dir", ""), entry.get("repository") or spec.get("repository")),
+                "source": _codex_source(entry.get("dir", "")),
                 # Codex's auth-policy enum is exactly ON_INSTALL | ON_USE, with no catch-all,
                 # and it parses a marketplace file in one pass: "NONE" makes every entry in
                 # the file unparseable, not just this one.
