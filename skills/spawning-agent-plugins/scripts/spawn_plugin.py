@@ -12,9 +12,9 @@ specs, see references/manifests.md):
     mcp.json                         Agent Plugins 1.0 MCP manifest, also Codex's (auto-wired
                                       by convention: no separate Codex plugin folder is ever written) [mcp]
     .claude-plugin/plugin.json       Claude Code manifest
-    .claude-plugin/marketplace.json  Claude Code marketplace (product [+ dev] plugin)
+    .claude-plugin/marketplace.json  Claude Code marketplace (product [+ dev] plugin) [hub mode: only with marketplace.local, gitignored]
     .claude-plugin/mcp.json          Claude Code MCP manifest              [mcp]
-    .agents/plugins/marketplace.json Codex marketplace
+    .agents/plugins/marketplace.json Codex marketplace                             [hub mode: only with marketplace.local, gitignored]
     hooks/hooks.json                 portable hook events, auto-loaded     [hooks]
     hooks/<event>.json               one file per non-portable event       [hooks]
     hooks/<script>.py                one stdlib, fail-open hook script     [hooks]

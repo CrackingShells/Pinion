@@ -216,6 +216,26 @@ alongside the unchanged `claude_marketplace`/`codex.marketplace_name`
 sections — see `assets/examples/colgrep-mcp.spec.json` for a spec that
 declares all three.
 
+**An opt-in local pair.** `{"hub": "<repository URL>", "local": true}` makes
+`spawn()` write the two marketplace files after all, for a maintainer who
+needs to install a checkout (`traps.md#hub-branch-testing`): the same
+builders as a same-repo marketplace, so every entry's `source` is the
+relative `./<dir>` (Claude Code) or `{"source": "local", "path": "./<dir>"}`
+(Codex), with one change, the name. Both marketplaces are named
+`<name>-local` (`name` is the spec's top-level one, never
+`claude_marketplace.name` or `codex.marketplace_name`, which still name the
+hub's marketplace), and Codex's `interface.displayName` gets ` (local)`
+appended. The pair is derived from the spec, so it is rewritten on every run
+(`--force` or not, and never merged: an entry for a plugin removed from the
+spec disappears) and listed in `.gitignore` as `/.claude-plugin/marketplace.json`
+and `/.agents/plugins/marketplace.json` under the comment
+`# spawning-agent-plugins: local dev marketplace (hub mode)`. `spawn` refuses,
+writing nothing, when git tracks either path; `check_plugin.py` reports a
+tracked one in hub mode, and with `--spec` requires the pair to exist and
+carry the `-local` names. `local` must be a boolean and needs `marketplace.hub`.
+Neither Claude Code nor Codex finds the pair on its own: the maintainer runs
+`marketplace add ./` (SKILL.md, "Test a checkout").
+
 ## Multi-plugin repositories
 
 One spec can declare several sibling plugins with a top-level `plugins[]`
