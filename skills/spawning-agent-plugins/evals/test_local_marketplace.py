@@ -1,0 +1,234 @@
+"""Guards for the opt-in local marketplace of a hub-mode repository (`marketplace.local`).
+
+Hub mode means another repository owns the marketplace, so this repo normally writes none.
+`"marketplace": {"hub": ..., "local": true}` opts into a gitignored `<name>-local` pair that a
+maintainer adds from a checkout to test it. Every test spawns into a temp dir (a real git work
+tree where git matters) and reads back what a maintainer or the checker would see. See
+`conftest.py` for the fixtures and for `SPAWN_SCRIPTS_DIR`, which runs the same tests against an
+older export of the scripts.
+"""
+
+from __future__ import annotations
+
+import pytest
+from conftest import (
+    CLAUDE_MARKETPLACE,
+    CODEX_MARKETPLACE,
+    HUB,
+    HUB_LOCAL_DEV_SPEC,
+    HUB_LOCAL_SPEC,
+    HUB_NAME,
+    HUB_SPEC,
+    SIBLINGS_SPEC,
+    changed_paths,
+    collect_problems,
+    git_repo,
+    gitignore_text,
+    is_git_ignored,
+    marketplace_entries,
+    marketplace_names,
+    run_git,
+    set_json_key,
+    spawn_into,
+    tree_digest,
+)
+
+TRACKED_ANCHOR = "traps.md#hub-branch-testing"
+NESTED_MARKETPLACE = "plugins/alpha/.claude-plugin/marketplace.json"
+SPEC_FILE = "plugin.spec.json"
+
+# (row id, spec, marketplace files written -> their name, whether `.gitignore` is written)
+LOCAL_OUTPUT_ROWS = [
+    ("local-true", HUB_LOCAL_SPEC, {CLAUDE_MARKETPLACE: "pair-local", CODEX_MARKETPLACE: "pair-local"}, True),
+    ("local-absent", HUB_SPEC, {}, False),
+    ("local-false", {**HUB_SPEC, "marketplace": {"hub": HUB, "local": False}}, {}, False),
+]
+
+
+@pytest.mark.parametrize(
+    "spec, expected_names, gitignore_written",
+    [row[1:] for row in LOCAL_OUTPUT_ROWS],
+    ids=[row[0] for row in LOCAL_OUTPUT_ROWS],
+)
+def test_hub_marketplace_output_follows_local(tmp_path, spec, expected_names, gitignore_written):
+    """Guard. In hub mode a maintainer gets a marketplace only by opting in, and then one named
+    `<name>-local`: a copy named like the hub's would replace it on the machines that add both.
+    Catches a `local` key that is ignored, a local marketplace that reuses the hub's name, and
+    one written without the opt-in."""
+    root = spawn_into(tmp_path, spec)
+
+    names = marketplace_names(root)
+
+    assert names == expected_names, (
+        f"hub-mode spec with marketplace {spec['marketplace']!r} (hub marketplace is named {HUB_NAME!r}): "
+        f"expected marketplace files {expected_names}, found {names}"
+    )
+    assert (root / ".gitignore").exists() == gitignore_written, (
+        f"hub-mode spec with marketplace {spec['marketplace']!r}: expected .gitignore written: {gitignore_written}"
+    )
+
+
+def test_regenerating_the_local_marketplace_drops_a_plugin_removed_from_the_spec(tmp_path):
+    """Guard. The local pair is derived from the spec and gitignored, so a maintainer who removes
+    a plugin from the spec and runs `spawn` again must not keep installing it from a stale entry.
+    Catches a local marketplace merged into the old file instead of regenerated."""
+    root = spawn_into(tmp_path, HUB_LOCAL_SPEC)
+
+    spawn_into(tmp_path, {**HUB_LOCAL_SPEC, "plugins": HUB_LOCAL_SPEC["plugins"][:1]})
+
+    listed = {eco: sorted(marketplace_entries(root, eco)) for eco in ("claude", "codex")}
+    assert listed == {"claude": ["alpha"], "codex": ["alpha"]}, (
+        f"spec with plugins alpha and beta, regenerated after beta was removed: expected only alpha listed, got {listed}"
+    )
+
+
+# (row id, `.gitignore` the repository already has, paths that file must keep ignoring)
+GITIGNORE_ROWS = [
+    ("no-gitignore", None, []),
+    ("no-trailing-newline", "dist/", ["dist/build.js"]),
+]
+
+
+@pytest.mark.parametrize(
+    "gitignore, kept_ignored", [row[1:] for row in GITIGNORE_ROWS], ids=[row[0] for row in GITIGNORE_ROWS]
+)
+def test_local_marketplace_paths_are_git_ignored(tmp_path, gitignore, kept_ignored):
+    """Guard. The local pair must never be committed (it would publish a second marketplace
+    beside the hub), so git itself must ignore exactly the two files at the root, and running
+    `spawn` again must leave `.gitignore` as it is.
+    Catches a line appended twice, a pattern that is misspelt or unanchored (hiding a real
+    marketplace file in a subdirectory), and a line joined onto the last line of a file that
+    lacks a trailing newline (which un-ignores the rule that line held)."""
+    root = git_repo(tmp_path, gitignore)
+    spawn_into(tmp_path, HUB_LOCAL_SPEC)
+    once = gitignore_text(root)
+
+    spawn_into(tmp_path, HUB_LOCAL_SPEC)
+
+    twice = gitignore_text(root)
+    not_ignored = [rel for rel in (CLAUDE_MARKETPLACE, CODEX_MARKETPLACE) if not is_git_ignored(root, rel)]
+    lost = [rel for rel in kept_ignored if not is_git_ignored(root, rel)]
+    assert not_ignored == [], f"pre-existing .gitignore {gitignore!r}: git does not ignore {not_ignored}; .gitignore is {twice!r}"
+    assert not is_git_ignored(root, NESTED_MARKETPLACE), (
+        f"pre-existing .gitignore {gitignore!r}: git ignores {NESTED_MARKETPLACE}, a file the spawn never writes; .gitignore is {twice!r}"
+    )
+    assert lost == [], f"pre-existing .gitignore {gitignore!r}: rules it held stopped applying to {lost}; .gitignore is {twice!r}"
+    assert twice == once, f"pre-existing .gitignore {gitignore!r}: a second spawn changed it from {once!r} to {twice!r}"
+
+
+@pytest.mark.parametrize(
+    "tracked",
+    [CLAUDE_MARKETPLACE, CODEX_MARKETPLACE],
+    ids=["claude-file-tracked", "codex-file-tracked"],
+)
+def test_spawn_refuses_to_overwrite_a_tracked_marketplace(tmp_path, capsys, tracked):
+    """Guard. A hub-mode repo whose git index holds a marketplace file has a committed
+    marketplace beside the hub's; `spawn` regenerates the local pair on every run and must not
+    destroy that file, nor write anything else, but say what to do.
+    Catches a refusal that looks at only one of the two files, or that fires after writing."""
+    root = git_repo(tmp_path)
+    committed = root / tracked
+    committed.parent.mkdir(parents=True)
+    committed.write_text('{"name": "hand-written"}\n')
+    run_git(root, "add", "-f", tracked)
+    before = tree_digest(root)
+
+    with pytest.raises(SystemExit) as stopped:
+        spawn_into(tmp_path, HUB_LOCAL_SPEC)
+
+    err = capsys.readouterr().err
+    changed = changed_paths(before, tree_digest(root))
+    assert stopped.value.code == 2, f"{tracked} tracked: expected exit code 2, got {stopped.value.code!r}"
+    assert changed == [], f"{tracked} tracked: the refused spawn still changed {changed}"
+    assert tracked in err and TRACKED_ANCHOR in err, (
+        f"{tracked} tracked: the refusal must name the file and {TRACKED_ANCHOR}, got {err!r}"
+    )
+
+
+@pytest.mark.parametrize("spec", [SIBLINGS_SPEC, HUB_LOCAL_DEV_SPEC], ids=["siblings", "hub-local-with-dev"])
+def test_dry_run_writes_nothing(tmp_path, spec):
+    """Guard. A maintainer previews a spawn with `--dry-run` in a repository that already holds
+    files: no file may be created or changed, `.gitignore` and the dev plugin's directories
+    included.
+    Catches a dry run that appends to `.gitignore` or creates a directory."""
+    root = git_repo(tmp_path, "dist/\n")
+    (root / "README.md").write_text("# existing\n")
+    before = tree_digest(root)
+
+    spawn_into(tmp_path, spec, dry_run=True)
+
+    changed = changed_paths(before, tree_digest(root))
+    assert changed == [], f"dry run of {spec['description']!r}: expected no change under the repository, changed {changed}"
+
+
+# (row id, the marketplace file that is tracked, spec file given to the checker or None)
+TRACKED_ROWS = [
+    ("claude-file-with-spec", CLAUDE_MARKETPLACE, SPEC_FILE),
+    ("codex-file-with-spec", CODEX_MARKETPLACE, SPEC_FILE),
+    ("local-named-file-without-spec", CLAUDE_MARKETPLACE, None),
+]
+
+
+@pytest.mark.parametrize(
+    "tracked, spec_file", [row[1:] for row in TRACKED_ROWS], ids=[row[0] for row in TRACKED_ROWS]
+)
+def test_checker_flags_a_tracked_local_marketplace(tmp_path, tracked, spec_file):
+    """Guard. A hub-mode repo that commits a marketplace file would publish a second marketplace
+    beside the hub; the checker is the last place that can say so before the commit lands.
+    Catches a checker that lets it through, or one that only adds a note.
+    Without a spec the checker cannot tell hub mode, so it reads a `-local` name as the marker."""
+    root = git_repo(tmp_path)
+    spawn_into(tmp_path, HUB_LOCAL_SPEC)
+    run_git(root, "add", "-f", tracked)
+    spec_path = tmp_path / spec_file if spec_file else None
+
+    problems = collect_problems(root, spec_path)
+
+    tracked_problems = [p for p in problems if tracked in p and "tracked" in p]
+    assert len(tracked_problems) == 1, (
+        f"hub-mode repo tracking {tracked} (spec given: {spec_file!r}): expected one tracked-file problem, got {problems}"
+    )
+
+
+@pytest.mark.parametrize("spec_file", [SPEC_FILE, None], ids=["with-spec", "without-spec"])
+def test_checker_accepts_tracked_marketplaces_in_a_same_repo_marketplace(tmp_path, spec_file):
+    """Guard. A repository that owns its marketplace commits it on purpose; the hub-mode rule
+    must not turn every such repository red.
+    Catches the tracked-file rule applied outside hub mode."""
+    root = git_repo(tmp_path)
+    spawn_into(tmp_path, SIBLINGS_SPEC)
+    run_git(root, "add", CLAUDE_MARKETPLACE, CODEX_MARKETPLACE)
+    spec_path = tmp_path / spec_file if spec_file else None
+
+    problems = collect_problems(root, spec_path)
+
+    assert problems == [], f"same-repo marketplaces tracked on purpose (spec given: {spec_file!r}): got {problems}"
+
+
+# (row id, how the tree is damaged, the fragment the one resulting problem must hold)
+BROKEN_LOCAL_ROWS = [
+    ("claude-file-missing", lambda root: (root / CLAUDE_MARKETPLACE).unlink(), f"{CLAUDE_MARKETPLACE}: missing"),
+    ("codex-file-missing", lambda root: (root / CODEX_MARKETPLACE).unlink(), f"{CODEX_MARKETPLACE}: missing"),
+    (
+        "codex-named-like-the-hub",
+        lambda root: set_json_key(root, CODEX_MARKETPLACE, "name", HUB_NAME),
+        f"{CODEX_MARKETPLACE}: named {HUB_NAME!r}",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "damage, fragment", [row[1:] for row in BROKEN_LOCAL_ROWS], ids=[row[0] for row in BROKEN_LOCAL_ROWS]
+)
+def test_checker_flags_a_local_marketplace_the_spec_asks_for_but_the_tree_lacks(tmp_path, damage, fragment):
+    """Guard. With `marketplace.local` in the spec, the local pair must exist and be named
+    `<name>-local`; a missing file leaves the maintainer with nothing to add from the checkout,
+    and a file named like the hub's replaces the hub's marketplace on the machine that adds both.
+    Catches a checker that reads the flag from nobody."""
+    root = spawn_into(tmp_path, HUB_LOCAL_SPEC)
+    damage(root)
+
+    problems = collect_problems(root, tmp_path / SPEC_FILE)
+
+    matching = [p for p in problems if fragment in p]
+    assert len(matching) == 1, f"damaged local marketplace, expected one problem holding {fragment!r}, got {problems}"

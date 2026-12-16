@@ -13,6 +13,7 @@ import pytest
 from conftest import (
     CLAUDE_MARKETPLACE,
     CODEX_MARKETPLACE,
+    HUB_LOCAL_SPEC,
     NESTED_DEV_SPEC,
     ROOT_SPEC,
     SIBLINGS_SPEC,
@@ -66,8 +67,8 @@ def test_same_repo_entry_resolves_inside_the_checkout(tmp_path, spec, ecosystem,
 
 @pytest.mark.parametrize(
     "spec",
-    [ROOT_SPEC, SIBLINGS_SPEC, NESTED_DEV_SPEC],
-    ids=["root", "siblings", "nested-dev"],
+    [ROOT_SPEC, SIBLINGS_SPEC, NESTED_DEV_SPEC, HUB_LOCAL_SPEC],
+    ids=["root", "siblings", "nested-dev", "hub-local"],
 )
 def test_checker_accepts_what_the_generator_writes(tmp_path, spec):
     """Guard. A maintainer runs the generator and then the checker on the same tree: the two

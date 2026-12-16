@@ -14,6 +14,7 @@ Every spec built here sets `author`: Claude Code refuses a marketplace without a
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -38,7 +39,13 @@ __all__ = [
     "load_spec",
     "spawn",
     "spawn_into",
+    "git_repo",
     "run_git",
+    "is_git_ignored",
+    "tree_digest",
+    "changed_paths",
+    "marketplace_names",
+    "gitignore_text",
     "live_host",
     "throwaway_homes",
     "host",
@@ -59,6 +66,11 @@ __all__ = [
     "ROOT_SPEC",
     "SIBLINGS_SPEC",
     "NESTED_DEV_SPEC",
+    "HUB",
+    "HUB_NAME",
+    "HUB_SPEC",
+    "HUB_LOCAL_SPEC",
+    "HUB_LOCAL_DEV_SPEC",
 ]
 
 CLAUDE_MARKETPLACE = ".claude-plugin/marketplace.json"
@@ -102,6 +114,18 @@ NESTED_DEV_SPEC = {
         },
     ],
 }
+# Hub mode: another repository owns the marketplace named HUB_NAME, so this repo writes none of
+# its own, unless `marketplace.local` opts into the `<name>-local` pair.
+HUB = "https://github.com/example-invalid/hub"
+HUB_NAME = "example-hub"
+HUB_SPEC = {
+    **SIBLINGS_SPEC,
+    "marketplace": {"hub": HUB},
+    "claude_marketplace": {"name": HUB_NAME},
+    "codex": {"marketplace_name": HUB_NAME},
+}
+HUB_LOCAL_SPEC = {**HUB_SPEC, "marketplace": {"hub": HUB, "local": True}}
+HUB_LOCAL_DEV_SPEC = {**HUB_LOCAL_SPEC, "plugins": [*NESTED_DEV_SPEC["plugins"], SIBLINGS_SPEC["plugins"][1]]}
 
 
 def without(spec: dict, key: str) -> dict:
@@ -109,15 +133,26 @@ def without(spec: dict, key: str) -> dict:
     return {k: v for k, v in spec.items() if k != key}
 
 
-def spawn_into(tmp_path: Path, spec: dict, name: str = "repo") -> Path:
+def spawn_into(tmp_path: Path, spec: dict, name: str = "repo", *, dry_run: bool = False) -> Path:
     """Write `spec` as `plugin.spec.json` (`<name>.spec.json` for a `name` other than the
-    default) beside a fresh repository root `tmp_path/<name>`, run `spawn` on it for real, and
-    return that root."""
+    default) beside the repository root `tmp_path/<name>` (created unless it exists), run `spawn`
+    on it (really, or as a dry run), and return that root."""
     root = tmp_path / name
-    root.mkdir()
+    root.mkdir(exist_ok=True)
     spec_path = tmp_path / ("plugin.spec.json" if name == "repo" else f"{name}.spec.json")
     spec_path.write_text(json.dumps(spec))
-    spawn(load_spec(spec_path), root, force=False, dry_run=False)
+    spawn(load_spec(spec_path), root, force=False, dry_run=dry_run)
+    return root
+
+
+def git_repo(tmp_path: Path, gitignore: str | None = None, name: str = "repo") -> Path:
+    """A fresh git work tree at `tmp_path/<name>`, holding a `.gitignore` with exactly the text
+    `gitignore` when that is not None. Returns its root."""
+    root = tmp_path / name
+    root.mkdir()
+    run_git(root, "init", "-q", "-b", "main")
+    if gitignore is not None:
+        (root / ".gitignore").write_text(gitignore)
     return root
 
 
@@ -125,6 +160,45 @@ def run_git(repo: Path, *args: str) -> str:
     """Run `git <args>` in `repo` and return its stdout; a failing command raises."""
     done = subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True)
     return done.stdout
+
+
+def is_git_ignored(repo: Path, rel: str) -> bool:
+    """Whether git, run in the work tree `repo`, ignores the path `rel` (`git check-ignore`'s
+    own verdict); any other outcome of the command raises."""
+    done = subprocess.run(["git", "check-ignore", "-q", "--", rel], cwd=repo, capture_output=True, text=True)
+    return {0: True, 1: False}[done.returncode]
+
+
+def tree_digest(root: Path) -> dict[str, str]:
+    """Every path under `root` except git's own directory, mapped to the sha256 of its bytes
+    (`<dir>` for a directory): two digests are equal exactly when nothing was written, changed,
+    created or removed in between."""
+    digest = {}
+    for path in sorted(root.rglob("*")):
+        rel = path.relative_to(root)
+        if ".git" not in rel.parts:
+            digest[rel.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "<dir>"
+    return digest
+
+
+def changed_paths(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """The paths whose entry differs between two `tree_digest` results, added or removed ones included."""
+    return sorted(rel for rel in before.keys() | after.keys() if before.get(rel) != after.get(rel))
+
+
+def gitignore_text(root: Path) -> str:
+    """The text of `root`'s `.gitignore`, empty when it has none."""
+    path = root / ".gitignore"
+    return path.read_text() if path.exists() else ""
+
+
+def marketplace_names(root: Path) -> dict[str, str]:
+    """The `name` of each marketplace file `root` holds, keyed by its path relative to `root`."""
+    return {
+        rel: json.loads((root / rel).read_text())["name"]
+        for rel in (CLAUDE_MARKETPLACE, CODEX_MARKETPLACE)
+        if (root / rel).exists()
+    }
 
 
 def marketplace_entries(root: Path, ecosystem: str) -> dict:
@@ -323,7 +397,7 @@ def add_and_install(name: str, tmp_path: Path, root: Path, plugins: list[str]) -
     """Add the checkout `root` as a marketplace to host `name` in throwaway homes, install each
     of `plugins`, and return the sentinel each installed tree carries (None: nothing installed)."""
     env = throwaway_homes(tmp_path)
-    market = json.loads((root / _MARKETPLACE_FILES[name]).read_text())["name"]
+    market = marketplace_names(root)[_MARKETPLACE_FILES[name]]
     add, install = {
         "claude": (("plugin", "marketplace", "add"), ("plugin", "install")),
         "codex": (("plugin", "marketplace", "add"), ("plugin", "add")),
