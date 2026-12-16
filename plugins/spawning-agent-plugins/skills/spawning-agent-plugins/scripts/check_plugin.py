@@ -519,16 +519,22 @@ def _collect_plugin_problems(
         else:
             entry = entries[name]
             src = entry.get("source", {})
-            # `local` for the root and every sibling; a `git-subdir` entry (1.1.0's sibling shape,
-            # still the right one for a hub catalogue) keeps passing.
-            if src.get("source") not in ("local", "git-subdir"):
-                say(f".agents/plugins/marketplace.json: {name} source.source should be local, got {src.get('source')!r}")
-            if not _source_matches(src, expected_rel):
-                say(f".agents/plugins/marketplace.json: {name} source does not point at {expected_rel} (got {src!r})")
+            if not isinstance(src, dict):
+                say(
+                    f'.agents/plugins/marketplace.json: {name} source must be an object like '
+                    f'{{"source": "local", "path": "{expected_rel}"}}, got {src!r}'
+                )
             else:
-                note = _self_pin_note(src, repository, ".agents/plugins/marketplace.json", name)
-                if note:
-                    notes.append(note)
+                # `local` for the root and every sibling; a `git-subdir` entry (1.1.0's sibling shape,
+                # still the right one for a hub catalogue) keeps passing.
+                if src.get("source") not in ("local", "git-subdir"):
+                    say(f".agents/plugins/marketplace.json: {name} source.source should be local, got {src.get('source')!r}")
+                if not _source_matches(src, expected_rel):
+                    say(f".agents/plugins/marketplace.json: {name} source does not point at {expected_rel} (got {src!r})")
+                else:
+                    note = _self_pin_note(src, repository, ".agents/plugins/marketplace.json", name)
+                    if note:
+                        notes.append(note)
             policy = entry.get("policy")
             if policy is None:
                 say(f".agents/plugins/marketplace.json: {name} entry lacks policy (Codex always expects it)")

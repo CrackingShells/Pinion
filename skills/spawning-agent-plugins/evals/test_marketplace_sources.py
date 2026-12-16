@@ -19,6 +19,7 @@ from conftest import (
     collect_problems,
     marketplace_entries,
     resolve_entry_dir,
+    set_entry_source,
     set_json_key,
     append_marketplace_entry,
     spawn_into,
@@ -225,3 +226,16 @@ def test_checker_reports_a_claude_marketplace_whose_owner_is_not_a_named_object(
 
     owner_problems = [p for p in problems if "owner" in p and CLAUDE_MARKETPLACE in p]
     assert len(owner_problems) == 1, f"marketplace owner {owner!r}: expected one owner problem, got {problems}"
+
+
+def test_checker_reports_a_codex_source_that_is_not_an_object(tmp_path):
+    """Guard. Codex accepts only the object form of a marketplace `source`; a maintainer who
+    pastes Claude's string form into the Codex file must be told, not met with a crash.
+    Catches a checker that raises on a non-object `source`."""
+    root = spawn_into(tmp_path, ONE_SIBLING)
+    set_entry_source(root, CODEX_MARKETPLACE, "alpha", "./plugins/alpha")
+
+    problems = collect_problems(root)
+
+    object_problems = [p for p in problems if CODEX_MARKETPLACE in p and "must be an object" in p and "alpha" in p]
+    assert len(object_problems) == 1, f"Codex source './plugins/alpha' as a string: expected one problem, got {problems}"

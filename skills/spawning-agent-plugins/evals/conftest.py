@@ -41,6 +41,7 @@ __all__ = [
     "strip_json_key",
     "set_json_key",
     "append_marketplace_entry",
+    "set_entry_source",
     "without",
     "CLAUDE_MARKETPLACE",
     "CODEX_MARKETPLACE",
@@ -199,6 +200,16 @@ def append_marketplace_entry(root: Path, rel: str, entry: dict) -> None:
     path = root / rel
     data = json.loads(path.read_text())
     data["plugins"].append(entry)
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def set_entry_source(root: Path, rel: str, name: str, source) -> None:
+    """Rewrite the marketplace file at `root/rel` so plugin `name` has `source`."""
+    path = root / rel
+    data = json.loads(path.read_text())
+    for entry in data["plugins"]:
+        if entry["name"] == name:
+            entry["source"] = source
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 
