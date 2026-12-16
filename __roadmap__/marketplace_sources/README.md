@@ -37,11 +37,12 @@ Same-repo marketplaces install the checkout they were added from, and hub-mode r
 - Codex half: `01-findings` decides A (`{"source":"local","path":"./<dir>"}`) or D (Codex keeps `git-subdir`). Every later leaf reads that answer before starting; under D, `downstream_pr` is blocked.
 - Code health is a gate, not a wish: one source builder per ecosystem, one git wrapper (in `check_plugin.py`), one shared fixture module (`evals/conftest.py`), no dead code, and no leftovers (scratch repos, throwaway homes, probe scripts, debug prints) at report time.
 - Verified leaves (adversarial verifier dispatched): `relative_sources`, `local_marketplace`. All others merge on the implementer's report plus a findings read.
+- Amended 2026-12-16 after `live_probe` (coordinator, on the probe's spec defect 1): guard G11, "a generated Claude marketplace always has an `owner`, and the checker reports one without it", joins R01's guard table as `relative_sources` step 4 (mutations M18, M19). Every fixture spec sets `author`. The CLI takes `--root` before the subcommand: `spawn_plugin.py --root <dir> spawn --spec <file>`.
 
 ## Status
 ```mermaid
 graph TD
-    live_probe[Live probe P1-P8]:::planned
+    live_probe[Live probe P1-P8]:::done
     relative[Relative sources]:::planned
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
@@ -53,7 +54,7 @@ graph TD
 ## Nodes
 | Node | Type | Status |
 |:-----|:-----|:-------|
-| `live_probe.md` | 📄 Leaf Task | ⬜ Planned |
+| `live_probe.md` | 📄 Leaf Task | ✅ Done |
 | `relative/` | 📁 Directory | ⬜ Planned |
 
 ## Amendment Log
@@ -63,3 +64,4 @@ graph TD
 ## Progress
 | Node | Branch | Commits | Notes |
 |:-----|:-------|:--------|:------|
+| `live_probe.md` | task/marketplace_sources-live_probe | 1 | P1–P8 answered in 01-findings_live_probe_v0.md; Codex half A; G9 limited to local-path adds (P2/P3 refused); offline red baseline via file:// upstream (P4); spec defects: fixture needs `author` (owner-less Claude marketplace refused), `--root` precedes `spawn` |

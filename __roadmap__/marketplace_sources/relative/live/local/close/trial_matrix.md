@@ -5,8 +5,8 @@
 - [ ] `local_marketplace` merged into `claude/goofy-sanderson-b35566`
 - [ ] adadf59 scripts exported to a scratch dir (for the 1.1.0-spawned repo and the pre-fix rows)
 **Success Gates**:
-- ⬜ `__reports__/marketplace_source_pinning/02-findings_trial_matrix_v0.md` has one row per trial: mode, host, added-from, layout, state, commands, expected, observed, verdict; host versions in its header
-- ⬜ the report includes a pair-coverage table showing every pair of factor values (mode, host, added-from, layout, state) covered by at least one row
+- ⬜ `__reports__/marketplace_source_pinning/02-findings_trial_matrix_v0.md` has one row per trial: mode, host, layout, state, commands, expected, observed, verdict; host versions in its header
+- ⬜ the report includes a pair-coverage table showing every pair of factor values (mode, host, layout, state) covered by at least one row
 - ⬜ upgrade-path trial recorded: a same-repo two-sibling repo spawned by the adadf59 scripts gets, from the integration branch's checker, exit 0 with the pinning note; the repair text of `traps.md#marketplace-source-pinning`, quoted and applied exactly as written, then gives exit 0 with no note and a live install returning the checkout's sentinel in both hosts
 - ⬜ every row whose observed result differs from expected has a root cause and either a fix leaf (Amendment Log) or a stated reason it does not block; no row is dropped
 - ⬜ mtimes of the real `~/.claude/plugins/known_marketplaces.json` and `~/.codex/config.toml` unchanged (quoted); throwaway homes and scratch repos deleted and listed; `git status --porcelain` lists only the report
@@ -18,7 +18,7 @@
 **Goal**: Every pair of factor values observed through the real hosts, recorded honestly.
 **Implementation Logic**:
 These are trials (confirm role, outside the suite): the driver script lives in the scratchpad and is deleted; only the report is committed.
-1. Factors: mode {same-repo, hub+local}; host {Claude Code, Codex}; added-from {local path, local git branch where the probe found it accepted}; layout {root, siblings, siblings + dev}; state {fresh spawn, 1.1.0-spawned then repaired}. Build a pairwise row set (every pair of values at least once; add a full combination only for a named risk) and write it into the report before running.
+1. Factors: mode {same-repo, hub+local}; host {Claude Code, Codex}; layout {root, siblings, siblings + dev}; state {fresh spawn, 1.1.0-spawned then repaired}. Added-from is always a local path: `01-findings` P2/P3 found neither host accepts an offline git-branch add, and the remote branch case is `fork_check`'s. Build a pairwise row set (every pair of values at least once; add a full combination only for a named risk) and write it into the report before running.
 2. For each row: build the checkout with sentinels, add it in fresh throwaway homes, install every plugin, read each installed token, compare. Pre-fix rows (adadf59 scripts) record the documented failure as their expected result.
 3. Upgrade path as in the gate. Write the report, delete the driver and every scratch dir.
 **Deliverables**: `__reports__/marketplace_source_pinning/02-findings_trial_matrix_v0.md` (row table, pair-coverage table, upgrade-path trial, cleanup ledger)

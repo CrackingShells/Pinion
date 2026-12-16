@@ -3,7 +3,7 @@
 **Goal**: A hub-mode spec with `"marketplace": {"hub": "...", "local": true}` gets a gitignored `<name>-local` marketplace pair with relative sources that installs the checkout in each host; `spawn` never overwrites a tracked marketplace and the checker flags one; guarded by G4–G8 and live G10, all seen red.
 **Pre-conditions**:
 - [ ] `live_suite` merged into `claude/goofy-sanderson-b35566` (`evals/conftest.py` has the live fixtures; `evals/test_live_install.py` exists)
-- [ ] `01-findings_live_probe_v0.md` read for P7 (Codex auto-discovery of a project-local marketplace) and P8 (`claude plugin validate` on a `-local` marketplace)
+- [x] `01-findings_live_probe_v0.md` answers used here: P7, Codex does not pick up a project-local `.agents/plugins/marketplace.json` on its own (`marketplace add ./` is required); P8, `claude plugin validate` passes a `-local` marketplace and it installs
 **Success Gates**:
 - ⬜ `COLGREP_MCP_ROOT=/Users/hacker/Documents/src/CrackingShells/colgrep-mcp uv run --with pytest pytest skills/spawning-agent-plugins/evals -q` passes, and with `SPAWN_LIVE=1` too (G10 included)
 - ⬜ G4–G8 each fail with `SPAWN_SCRIPTS_DIR=<adadf59 export>` and under each of their named mutations (G4: M8–M11; G5: M12–M14; G6: M15; G7: M16; G8: M17), injected one at a time and reverted; G10 fails on the adadf59 scripts (no file written); every red output quoted in the Progress note
@@ -56,7 +56,7 @@
 ## Step 5: Document testing a checkout in hub mode
 **Goal**: A maintainer reading the skill knows how to install a checkout in every client, and why the local pair is gitignored.
 **Implementation Logic**:
-1. `SKILL.md`: the layout block gets the two files as `[hub mode: only with marketplace.local, gitignored]`; the decision table gets a `local` row; a short "Test a checkout" passage gives three routes: Claude Code and Codex `marketplace add ./` then install `<plugin>@<name>-local`; Agent Plugins clients load the plugin directory directly (Agent Plugins 1.0 §11.1), no marketplace needed; Claude Code alone can use `--plugin-dir`. State P7's answer (whether Codex picks the file up on its own).
+1. `SKILL.md`: the layout block gets the two files as `[hub mode: only with marketplace.local, gitignored]`; the decision table gets a `local` row; a short "Test a checkout" passage gives three routes: Claude Code and Codex `marketplace add ./` then install `<plugin>@<name>-local`; Agent Plugins clients load the plugin directory directly (Agent Plugins 1.0 §11.1), no marketplace needed; Claude Code alone can use `--plugin-dir`. State P7's answer: neither host picks the local pair up on its own; `marketplace add ./` is the step.
 2. `references/manifests.md`: the local pair's shape and name. `references/traps.md`: new `{#hub-branch-testing}` entry (symptom: no way to install a branch through the hub; cause: hub entries follow each repo's default branch; do: `marketplace.local`, and never commit the pair).
 3. `scripts/spawn_plugin.py`'s module docstring repeats the layout block (it is the `--help` text): annotate the two marketplace lines the same way.
 4. Re-assemble before committing.
