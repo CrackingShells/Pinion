@@ -28,6 +28,7 @@ import ast
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -47,12 +48,49 @@ AGENT_PLUGIN_FIELDS = {"$schema", "name", "version", "description", "author", "h
 FORBIDDEN_MCP_ENV_KEYS = {"PLUGIN_ROOT", "PLUGIN_DATA"}
 HOOK_LAUNCHER = 'uv run --no-project --quiet python "${CLAUDE_PLUGIN_ROOT}/'
 PORTABLE_HOOKS_FILE = "hooks/hooks.json"
+CLAUDE_MARKETPLACE_FILE = ".claude-plugin/marketplace.json"
+CODEX_MARKETPLACE_FILE = ".agents/plugins/marketplace.json"
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
 def event_file_stem(event: str) -> str:
     """The file that holds one non-portable event is named after it: WorktreeRemove -> worktree-remove."""
     return re.sub(r"(?<!^)(?=[A-Z])", "-", event).lower()
+
+
+def _git(root: Path, *args: str) -> str:
+    """Stdout of `git <args>` run in `root`, stripped; "" when git is missing or the command fails."""
+    try:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def git_state(root: Path) -> str:
+    """Whether git can answer questions about `root`: "none" when no `.git` exists at or above it
+    (and neither `GIT_DIR` nor `GIT_WORK_TREE` is set, which can point git at a repository kept
+    elsewhere): definitely not a work tree, "ok" when git runs and `root` is inside a work tree, "broken"
+    when a `.git` is there but git cannot say so (git missing from PATH, a fatal error)."""
+    if not (os.environ.keys() & {"GIT_DIR", "GIT_WORK_TREE"}) and not any(
+        (candidate / ".git").exists() for candidate in (root, *root.parents)
+    ):
+        return "none"
+    return "ok" if _git(root, "rev-parse", "--is-inside-work-tree") == "true" else "broken"
+
+
+def git_tracked(root: Path, rel: str) -> bool | None:
+    """Whether git tracks (has in its index) the path `rel` under `root`; False outside any work
+    tree; None when git cannot tell (`git_state` is "broken")."""
+    state = git_state(root)
+    return None if state == "broken" else state == "ok" and bool(_git(root, "ls-files", "--", rel))
+
+
+def git_ignored(root: Path, rel: str) -> bool | None:
+    """Whether git's own ignore rules apply to the path `rel` under `root`, as `git check-ignore`
+    decides (a later negation included); None when `root` is not a work tree git can be asked about."""
+    if git_state(root) != "ok":
+        return None
+    return bool(_git(root, "check-ignore", "--no-index", "--", rel))
 
 
 def find_root(start: Path) -> Path:
@@ -218,14 +256,17 @@ def collect_problems(root: Path, spec_path: Path | None = None, notes: list[str]
         say("a root .mcp.json exists: Claude Code reads it as project-scope config that never expands ${CLAUDE_PLUGIN_ROOT}")
 
     try:
-        claude_market = _load(root, ".claude-plugin/marketplace.json")
-        codex_market = _load(root, ".agents/plugins/marketplace.json")
+        claude_market = _load(root, CLAUDE_MARKETPLACE_FILE)
+        codex_market = _load(root, CODEX_MARKETPLACE_FILE)
     except ValueError as exc:
         return [str(exc)]
 
     owner = (claude_market or {}).get("owner")
     if claude_market is not None and not (isinstance(owner, dict) and owner.get("name")):
         say(".claude-plugin/marketplace.json has no `owner` object with a `name`: Claude Code refuses to add, validate or install it")
+
+    markets = {CLAUDE_MARKETPLACE_FILE: claude_market, CODEX_MARKETPLACE_FILE: codex_market}
+    problems.extend(_check_hub_local_marketplace(root, spec_path, markets, notes))
 
     for plugin_root in roots:
         try:
@@ -238,23 +279,70 @@ def collect_problems(root: Path, spec_path: Path | None = None, notes: list[str]
     return problems
 
 
+def _spawn_plugin():
+    """The `spawn_plugin` module, imported on first use: it imports this file at its own module
+    level, so a top-level import here would form a cycle when this file is the one being run."""
+    here = Path(__file__).resolve().parent
+    if str(here) not in sys.path:
+        sys.path.insert(0, str(here))
+    import spawn_plugin  # noqa: PLC0415
+
+    return spawn_plugin
+
+
+def _check_hub_local_marketplace(
+    root: Path, spec_path: Path | None, markets: dict[str, dict | None], notes: list[str]
+) -> list[str]:
+    """In hub mode another repository owns the marketplace, so a marketplace file this repo tracks
+    would publish a second one beside the hub: a problem. With `marketplace.local` in the spec the
+    gitignored `<name>-local` pair must also exist, named that way (its entries then go through the
+    same per-entry source checks as any marketplace file).
+
+    `markets` maps each marketplace file's path to its parsed content, None when absent. Without a
+    spec the checker cannot tell hub mode, and a same-repo marketplace is committed on purpose, so
+    only a file named `*-local` (what `spawn` writes for `marketplace.local`) is held to the rule.
+    A `.git` that git cannot be run against: a note, since nothing could be asked.
+    """
+    spec = _spawn_plugin().load_spec(spec_path) if spec_path is not None else None
+    if spec is not None and not spec.get("marketplace"):
+        return []
+    present = {rel: market for rel, market in markets.items() if market is not None}
+    held = [rel for rel, market in present.items() if spec is not None or str(market.get("name", "")).endswith("-local")]
+    problems: list[str] = []
+    for rel in held:
+        tracked = git_tracked(root, rel)
+        if tracked:
+            problems.append(
+                f"{rel} is tracked by git: in hub mode it would publish a second marketplace beside the hub; "
+                "untrack it (git rm --cached) and keep it gitignored (references/traps.md#hub-branch-testing)"
+            )
+        elif tracked is None:
+            notes.append(f"{rel}: not checked for being tracked by git (a .git is there, but git could not be run)")
+    if spec is not None and spec["marketplace"].get("local"):
+        expected = f"{spec['name']}-local"
+        used = {eco for entry in _spawn_plugin().plugin_entries(spec) for eco in entry["ecosystems"]}
+        for eco, rel in (("claude", CLAUDE_MARKETPLACE_FILE), ("codex", CODEX_MARKETPLACE_FILE)):
+            if eco not in used:
+                continue
+            if rel not in present:
+                problems.append(f"{rel}: missing, but the spec sets marketplace.local (run spawn_plugin.py spawn)")
+            elif present[rel].get("name") != expected:
+                problems.append(
+                    f"{rel}: named {present[rel].get('name')!r}, but the local marketplace must be named {expected!r} "
+                    "(a name shared with the hub's marketplace makes the two replace each other)"
+                )
+    return problems
+
+
 def _dev_pairs_from_spec(repo_root: Path, spec_path: Path) -> dict[Path, Path]:
     """Every (dev directory, its product's directory) pair `spec_path` actually declares,
     by replaying spawn_plugin.py's own path construction (`spawn()`'s `dev` branch)
     exactly — read from the spec, never inferred from directory structure. An entry
     without a `dev` block contributes nothing."""
-    here = Path(__file__).resolve().parent
-    if str(here) not in sys.path:
-        sys.path.insert(0, str(here))
-    from spawn_plugin import load_spec, plugin_entries  # noqa: PLC0415  (local: only
-    # needed with --spec. spawn_plugin.py itself imports PORTABLE_EVENTS/event_file_stem
-    # from THIS file at its own module level, so a top-level import here would form an
-    # import cycle when check_plugin.py is the one being run; deferring it to call time
-    # avoids that entirely, at the cost of loading spawn_plugin lazily.)
-
-    spec = load_spec(spec_path)
+    spawn_plugin = _spawn_plugin()
+    spec = spawn_plugin.load_spec(spec_path)
     pairs: dict[Path, Path] = {}
-    for entry in plugin_entries(spec):
+    for entry in spawn_plugin.plugin_entries(spec):
         dev = entry.get("dev")
         if not dev:
             continue
@@ -280,16 +368,11 @@ def _check_declared_plugins_complete(repo_root: Path, spec_path: Path) -> list[s
     one check that is, because it starts from the spec's own list rather than from what
     happens to already exist on disk.
     """
-    here = Path(__file__).resolve().parent
-    if str(here) not in sys.path:
-        sys.path.insert(0, str(here))
-    from spawn_plugin import load_spec, plugin_entries  # noqa: PLC0415  (local: see
-    # _dev_pairs_from_spec's note on the check_plugin<->spawn_plugin import cycle)
-
-    spec = load_spec(spec_path)
+    spawn_plugin = _spawn_plugin()
+    spec = spawn_plugin.load_spec(spec_path)
     problems: list[str] = []
     say = problems.append
-    for entry in plugin_entries(spec):
+    for entry in spawn_plugin.plugin_entries(spec):
         name = entry.get("name", "<unnamed>")
         entry_dir = (entry.get("dir") or "").strip("/")
         plugin_dir = (repo_root / entry_dir).resolve() if entry_dir else repo_root.resolve()

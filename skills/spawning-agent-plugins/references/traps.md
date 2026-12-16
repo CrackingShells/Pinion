@@ -169,6 +169,28 @@ notes are gone and nothing else is printed (without `--spec` the checker still
 prints one advisory about skipped dev-plugin validation). `spawn --force` would also rewrite both files, but it overwrites every
 generated file from the spec, so use it only when nothing was hand-edited.
 
+## A hub-mode repo has no way to install a branch or a checkout {#hub-branch-testing}
+
+**Symptom.** A maintainer of a repository listed by a hub wants to try a
+branch, a fork or an uncommitted edit in Claude Code or Codex, and finds
+nothing to add: the repository carries no marketplace file, and adding the
+hub installs the plugin as it stands on the repository's default branch.
+
+**Cause.** Hub mode writes no marketplace file on purpose
+(`#marketplace-name-collision`), and the hub's entries follow each
+repository's default branch. A marketplace is the only thing `plugin install`
+reads, so without one in the checkout there is nothing to install from it.
+
+**Do.** Set `marketplace.local` to `true` beside `marketplace.hub` and
+re-run `spawn`: it writes a `<name>-local` marketplace pair with relative
+sources and gitignores it. From the checkout, `claude plugin marketplace add ./`
+or `codex plugin marketplace add ./`, then install `<plugin>@<name>-local`
+(SKILL.md, "Test a checkout"). **Never commit the pair**: a committed copy is a
+second marketplace beside the hub's. `spawn` refuses to overwrite a tracked one and
+`check_plugin.py` reports it; fix it with `git rm --cached` on the two files,
+which `.gitignore` then keeps out. Do not rename the pair to the hub's name to
+make a stale install go away: that is the collision again.
+
 ## The assembled plugin tree drifts from its source skill {#assembled-tree-drift}
 
 **Symptom.** `check_plugin.py` and `claude plugin validate` both pass, the
