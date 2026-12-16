@@ -16,7 +16,7 @@ Hub-mode repos can opt into a gitignored `<name>-local` marketplace pair that in
 ## Status
 ```mermaid
 graph TD
-    local_marketplace[Opt-in local marketplace]:::planned
+    local_marketplace[Opt-in local marketplace]:::done
     close[Close]:::planned
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
@@ -28,7 +28,7 @@ graph TD
 ## Nodes
 | Node | Type | Status |
 |:-----|:-----|:-------|
-| `local_marketplace.md` | 📄 Leaf Task | ⬜ Planned |
+| `local_marketplace.md` | 📄 Leaf Task | ✅ Done |
 | `close/` | 📁 Directory | ⬜ Planned |
 
 ## Amendment Log
@@ -38,3 +38,4 @@ graph TD
 ## Progress
 | Node | Branch | Commits | Notes |
 |:-----|:-------|:--------|:------|
+| `local_marketplace.md` | task/marketplace_sources-local_marketplace | 8 | G4-G8, G10 seen red on adadf59 (new-behavior rows) and under M8-M17 plus invented X/G mutations; verifier pass 1 MERGE AFTER FIXES (F1 fail-open without git, F2 later negation, F3 --force untested), pass 2 MERGE AFTER FIXES (R1 GIT_DIR env, R2 worktree row, S1 post-write check unexercised, S2 non-UTF-8), all closed with rows seen red; M13 reworded (git anchors any pattern with '/'); without --spec the checker recognises a tracked local marketplace by its -local name only (documented); coordinator re-checked R1 by hand and ran fast 57+6 skipped, live 63, live on adadf59 6 failed, Pinion ok and dry-run nothing to do after merge |
