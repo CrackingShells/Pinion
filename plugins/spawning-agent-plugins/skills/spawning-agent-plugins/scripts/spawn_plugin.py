@@ -56,6 +56,7 @@ from check_plugin import (  # noqa: E402  (the checker owns the shared constants
     PORTABLE_EVENTS,
     _git,
     event_file_stem,
+    git_ignored,
     git_tracked,
 )
 
@@ -101,6 +102,15 @@ def load_spec(path: Path) -> dict:
         )
     if "local" in (spec.get("marketplace") or {}) and not isinstance(spec["marketplace"]["local"], bool):
         _die(f"marketplace.local must be true or false, got {spec['marketplace']['local']!r}")
+    if (spec.get("marketplace") or {}).get("local"):
+        hub_names = [spec.get("claude_marketplace", {}).get("name"), spec.get("codex", {}).get("marketplace_name")]
+        if f"{spec['name']}-local" in hub_names:
+            _die(
+                f"the local marketplace is named {spec['name']}-local, which is also the name recorded for the hub's "
+                "marketplace (claude_marketplace.name or codex.marketplace_name): two marketplaces of one name replace "
+                "each other, see references/traps.md#marketplace-name-collision. Rename the hub's marketplace in the spec "
+                "or drop marketplace.local"
+            )
     if spec.get("hooks"):
         _check_hooks_spec(spec["hooks"])
     if spec.get("plugins"):
@@ -579,19 +589,36 @@ class Writer:
             path.write_text(_dump(current))
 
     def ensure_ignored(self, rels: tuple[str, ...]) -> None:
-        """Make `.gitignore` list each of `rels` (anchored to the root) under the local-marketplace
-        comment, adding only what is missing; the file is created when absent."""
+        """Make git ignore each of `rels` (anchored to the root): append the missing rules to
+        `.gitignore` under the local-marketplace comment, in the file's own line ending, then have git
+        confirm it (a negation further down the file can undo a rule that is present). The file is
+        created when absent. Where git cannot be asked, a rule counts as present when its line is.
+        A `.gitignore` that cannot be written, or a path still not ignored, stops the run."""
         path = self.root / ".gitignore"
-        current = path.read_text() if path.exists() else ""
+        current = path.read_bytes().decode() if path.exists() else ""
         have = {line.strip() for line in current.splitlines()}
-        missing = [f"/{rel}" for rel in rels if f"/{rel}" not in have]
+        missing = []
+        for rel in rels:
+            ignored = git_ignored(self.root, rel)
+            if ignored is None:
+                ignored = f"/{rel}" in have
+            if not ignored:
+                missing.append(f"/{rel}")
         if not missing:
             return
+        eol = "\r\n" if "\r\n" in current else "\n"
         block = missing if LOCAL_GITIGNORE_COMMENT in have else [LOCAL_GITIGNORE_COMMENT, *missing]
-        separator = ("" if not current or current.endswith("\n") else "\n") + ("\n" if current else "")
+        separator = ("" if not current or current.endswith("\n") else eol) + (eol if current else "")
         (self.merged if path.exists() else self.written).append(".gitignore")
-        if not self.dry_run:
-            path.write_text(current + separator + "\n".join(block) + "\n")
+        if self.dry_run:
+            return
+        try:
+            path.write_bytes((current + separator + eol.join(block) + eol).encode())
+        except OSError as exc:
+            _die(f"cannot write {path}: {exc}; the local marketplace is not written because nothing would keep it out of git")
+        still = [rel for rel in rels if git_ignored(self.root, rel) is False]
+        if still:
+            _die(f"git still does not ignore {', '.join(still)} after the rules were added to .gitignore; check the ignore rules that apply to them")
 
 
 def _prefixed(dir_: str, rel: str) -> str:
@@ -614,13 +641,29 @@ def spawn(spec: dict, root: Path, *, force: bool, dry_run: bool) -> Writer:
 
     marketplace = spec.get("marketplace")
     local = bool(marketplace and marketplace.get("local"))
-    tracked = [rel for rel in LOCAL_MARKETPLACE_FILES if local and git_tracked(root, rel)]
+    verdicts = {rel: git_tracked(root, rel) for rel in LOCAL_MARKETPLACE_FILES if local}
+    tracked = [rel for rel, verdict in verdicts.items() if verdict]
+    unknown = [rel for rel, verdict in verdicts.items() if verdict is None]
     if tracked:
         _die(
             f"{', '.join(tracked)} tracked by git: with `marketplace.local` the file is the gitignored local "
             "marketplace, regenerated on every run, so spawning would overwrite a committed file (and a committed "
             "one publishes a second marketplace beside the hub). Untrack it (`git rm --cached <file>`) or drop "
             "`marketplace.local`; see references/traps.md#hub-branch-testing"
+        )
+    existing = [rel for rel in unknown if (root / rel).exists()]
+    if existing:
+        _die(
+            f"git could not be run to check whether {', '.join(existing)} is tracked, and it already exists: with "
+            "`marketplace.local` spawning would overwrite it, and it may be a committed file. Fix git (is it on PATH?) "
+            "or move the file away, then run again"
+        )
+    if unknown:
+        print(
+            "warning: git could not be run here, so neither whether the local marketplace files are tracked nor "
+            "whether git ignores them could be checked; keep them out of any commit by hand "
+            "(references/traps.md#hub-branch-testing).",
+            file=sys.stderr,
         )
 
     if (root / ".mcp.json").exists():
@@ -702,12 +745,12 @@ def spawn(spec: dict, root: Path, *, force: bool, dry_run: bool) -> Writer:
         if codex_entries:
             w.merge_marketplace(CODEX_MARKETPLACE_FILE, build_codex_marketplace(spec, codex_entries))
     elif local:
+        w.ensure_ignored(LOCAL_MARKETPLACE_FILES)
         local_spec = _local_marketplace_spec(spec)
         if claude_entries:
             w.put(CLAUDE_MARKETPLACE_FILE, _dump(build_claude_marketplace(local_spec, claude_entries)), overwrite=True)
         if codex_entries:
             w.put(CODEX_MARKETPLACE_FILE, _dump(build_codex_marketplace(local_spec, codex_entries)), overwrite=True)
-        w.ensure_ignored(LOCAL_MARKETPLACE_FILES)
 
     return w
 

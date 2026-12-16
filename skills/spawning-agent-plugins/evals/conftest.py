@@ -40,6 +40,7 @@ __all__ = [
     "spawn",
     "spawn_into",
     "git_repo",
+    "without_git_on_path",
     "run_git",
     "is_git_ignored",
     "tree_digest",
@@ -133,15 +134,15 @@ def without(spec: dict, key: str) -> dict:
     return {k: v for k, v in spec.items() if k != key}
 
 
-def spawn_into(tmp_path: Path, spec: dict, name: str = "repo", *, dry_run: bool = False) -> Path:
+def spawn_into(tmp_path: Path, spec: dict, name: str = "repo", *, force: bool = False, dry_run: bool = False) -> Path:
     """Write `spec` as `plugin.spec.json` (`<name>.spec.json` for a `name` other than the
     default) beside the repository root `tmp_path/<name>` (created unless it exists), run `spawn`
-    on it (really, or as a dry run), and return that root."""
+    on it (really, or as a dry run; with `force` or not), and return that root."""
     root = tmp_path / name
     root.mkdir(exist_ok=True)
     spec_path = tmp_path / ("plugin.spec.json" if name == "repo" else f"{name}.spec.json")
     spec_path.write_text(json.dumps(spec))
-    spawn(load_spec(spec_path), root, force=False, dry_run=dry_run)
+    spawn(load_spec(spec_path), root, force=force, dry_run=dry_run)
     return root
 
 
@@ -154,6 +155,13 @@ def git_repo(tmp_path: Path, gitignore: str | None = None, name: str = "repo") -
     if gitignore is not None:
         (root / ".gitignore").write_text(gitignore)
     return root
+
+
+def without_git_on_path(monkeypatch, tmp_path: Path) -> None:
+    """Make `git` unfindable for the rest of the test: `PATH` becomes one empty directory."""
+    empty = tmp_path / "empty-bin"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
 
 
 def run_git(repo: Path, *args: str) -> str:
@@ -351,7 +359,7 @@ def host(name: str, *args: str, env: dict, cwd: Path, tmp_path: Path) -> subproc
 
 def _plant_sentinels(root: Path, spec: dict) -> dict[str, str]:
     """Write `SENTINEL-<uuid4>` into each `plugins[]` plugin's `skills/<name>/SKILL.md` under
-    `root`, commit the tree, and return the tokens by plugin name."""
+    `root`, a git work tree, commit the tree, and return the tokens by plugin name."""
     tokens = {}
     for plugin in spec["plugins"]:
         token = f"SENTINEL-{uuid.uuid4()}"
@@ -359,7 +367,6 @@ def _plant_sentinels(root: Path, spec: dict) -> dict[str, str]:
         skill.parent.mkdir(parents=True)
         skill.write_text(f"---\nname: {plugin['name']}\ndescription: Carries {token}.\n---\n\n{token}\n")
         tokens[plugin["name"]] = token
-    run_git(root, "init", "-q", "-b", "main")
     run_git(root, "add", "-A")
     run_git(root, *_GIT_IDENTITY, "commit", "-q", "-m", "fixture")
     return tokens
@@ -370,6 +377,7 @@ def sentinel_upstream(tmp_path: Path, spec: dict) -> tuple[str, dict[str, str]]:
     `spec`'s plugin layout with its own sentinels. Returns its `file://` URL and the tokens."""
     bare = tmp_path / "upstream.git"
     url = bare.as_uri()
+    git_repo(tmp_path, name="upstream")
     work = spawn_into(tmp_path, {**spec, "repository": url}, name="upstream")
     tokens = _plant_sentinels(work, spec)
     run_git(work, "clone", "-q", "--bare", ".", str(bare))
@@ -379,6 +387,7 @@ def sentinel_upstream(tmp_path: Path, spec: dict) -> tuple[str, dict[str, str]]:
 def sentinel_checkout(tmp_path: Path, spec: dict, repository: str) -> tuple[Path, dict[str, str]]:
     """The checkout a contributor adds the marketplace from: `spec` spawned with `repository`
     as its upstream URL, each plugin carrying its own sentinel. Returns its root and the tokens."""
+    git_repo(tmp_path)
     root = spawn_into(tmp_path, {**spec, "repository": repository})
     return root, _plant_sentinels(root, spec)
 

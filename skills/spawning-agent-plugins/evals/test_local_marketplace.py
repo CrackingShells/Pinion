@@ -10,6 +10,8 @@ older export of the scripts.
 
 from __future__ import annotations
 
+import os
+
 import pytest
 from conftest import (
     CLAUDE_MARKETPLACE,
@@ -31,6 +33,7 @@ from conftest import (
     set_json_key,
     spawn_into,
     tree_digest,
+    without_git_on_path,
 )
 
 TRACKED_ANCHOR = "traps.md#hub-branch-testing"
@@ -86,6 +89,11 @@ def test_regenerating_the_local_marketplace_drops_a_plugin_removed_from_the_spec
 GITIGNORE_ROWS = [
     ("no-gitignore", None, []),
     ("no-trailing-newline", "dist/", ["dist/build.js"]),
+    (
+        "negation-after-the-rule",
+        "/.claude-plugin/marketplace.json\n/.agents/plugins/marketplace.json\n!/.claude-plugin/marketplace.json\n",
+        [],
+    ),
 ]
 
 
@@ -98,7 +106,8 @@ def test_local_marketplace_paths_are_git_ignored(tmp_path, gitignore, kept_ignor
     `spawn` again must leave `.gitignore` as it is.
     Catches a line appended twice, a pattern that is misspelt or a bare `marketplace.json` (hiding a real
     marketplace file in a subdirectory), and a line joined onto the last line of a file that
-    lacks a trailing newline (which un-ignores the rule that line held)."""
+    lacks a trailing newline (which un-ignores the rule that line held), and a rule that is
+    present in the file but undone by a negation below it (git is the judge, not the text)."""
     root = git_repo(tmp_path, gitignore)
     spawn_into(tmp_path, HUB_LOCAL_SPEC)
     once = gitignore_text(root)
@@ -116,16 +125,22 @@ def test_local_marketplace_paths_are_git_ignored(tmp_path, gitignore, kept_ignor
     assert twice == once, f"pre-existing .gitignore {gitignore!r}: a second spawn changed it from {once!r} to {twice!r}"
 
 
-@pytest.mark.parametrize(
-    "tracked",
-    [CLAUDE_MARKETPLACE, CODEX_MARKETPLACE],
-    ids=["claude-file-tracked", "codex-file-tracked"],
-)
-def test_spawn_refuses_to_overwrite_a_tracked_marketplace(tmp_path, capsys, tracked):
+# (row id, the marketplace file that is tracked, whether `--force` is given)
+REFUSAL_ROWS = [
+    ("claude-file-tracked", CLAUDE_MARKETPLACE, False),
+    ("codex-file-tracked", CODEX_MARKETPLACE, False),
+    ("claude-file-tracked-with-force", CLAUDE_MARKETPLACE, True),
+]
+
+
+@pytest.mark.parametrize("tracked, force", [row[1:] for row in REFUSAL_ROWS], ids=[row[0] for row in REFUSAL_ROWS])
+def test_spawn_refuses_to_overwrite_a_tracked_marketplace(tmp_path, capsys, tracked, force):
     """Guard. A hub-mode repo whose git index holds a marketplace file has a committed
     marketplace beside the hub's; `spawn` regenerates the local pair on every run and must not
     destroy that file, nor write anything else, but say what to do.
-    Catches a refusal that looks at only one of the two files, or that fires after writing."""
+    `--force` overwrites generated manifests, never a committed marketplace.
+    Catches a refusal that looks at only one of the two files, that fires after writing, or
+    that `--force` lifts."""
     root = git_repo(tmp_path)
     committed = root / tracked
     committed.parent.mkdir(parents=True)
@@ -134,15 +149,105 @@ def test_spawn_refuses_to_overwrite_a_tracked_marketplace(tmp_path, capsys, trac
     before = tree_digest(root)
 
     with pytest.raises(SystemExit) as stopped:
+        spawn_into(tmp_path, HUB_LOCAL_SPEC, force=force)
+
+    err = capsys.readouterr().err
+    changed = changed_paths(before, tree_digest(root))
+    assert stopped.value.code == 2, f"{tracked} tracked (force: {force}): expected exit code 2, got {stopped.value.code!r}"
+    assert changed == [], f"{tracked} tracked (force: {force}): the refused spawn still changed {changed}"
+    assert tracked in err and TRACKED_ANCHOR in err, (
+        f"{tracked} tracked (force: {force}): the refusal must name the file and {TRACKED_ANCHOR}, got {err!r}"
+    )
+
+
+@pytest.mark.parametrize("committed", [CLAUDE_MARKETPLACE, CODEX_MARKETPLACE], ids=["claude-file", "codex-file"])
+def test_spawn_refuses_a_marketplace_file_it_cannot_tell_is_tracked(tmp_path, monkeypatch, capsys, committed):
+    """Guard. When git cannot be run, whether an existing marketplace file is committed is
+    unknown, and the safe answer is the refusal, not an overwrite of what may be committed work.
+    Catches an unanswerable git question read as "not tracked"."""
+    root = git_repo(tmp_path)
+    (root / committed).parent.mkdir(parents=True)
+    (root / committed).write_text('{"name": "hand-written"}\n')
+    run_git(root, "add", "-f", committed)
+    before = tree_digest(root)
+    without_git_on_path(monkeypatch, tmp_path)
+
+    with pytest.raises(SystemExit) as stopped:
         spawn_into(tmp_path, HUB_LOCAL_SPEC)
 
     err = capsys.readouterr().err
     changed = changed_paths(before, tree_digest(root))
-    assert stopped.value.code == 2, f"{tracked} tracked: expected exit code 2, got {stopped.value.code!r}"
-    assert changed == [], f"{tracked} tracked: the refused spawn still changed {changed}"
-    assert tracked in err and TRACKED_ANCHOR in err, (
-        f"{tracked} tracked: the refusal must name the file and {TRACKED_ANCHOR}, got {err!r}"
+    assert stopped.value.code == 2, f"git missing, {committed} present: expected exit code 2, got {stopped.value.code!r}"
+    assert changed == [], f"git missing, {committed} present: the refused spawn still changed {changed}"
+    assert committed in err and "git could not be run" in err, f"git missing, {committed} present: refusal must say why, got {err!r}"
+
+
+def test_spawn_without_git_still_writes_the_local_marketplace_and_warns(tmp_path, monkeypatch, capsys):
+    """Guard. With no file to lose, a maintainer whose git is unusable can still generate the
+    local pair, but nothing then checks that git ignores it, and the output must say so.
+    Catches a silent write, and a refusal where nothing was at risk."""
+    git_repo(tmp_path)
+    without_git_on_path(monkeypatch, tmp_path)
+
+    root = spawn_into(tmp_path, HUB_LOCAL_SPEC)
+
+    err = capsys.readouterr().err
+    names = marketplace_names(root)
+    assert sorted(names) == sorted([CLAUDE_MARKETPLACE, CODEX_MARKETPLACE]), (
+        f"git missing, no marketplace files yet: expected both written, found {names}"
     )
+    assert "git could not be run" in err, f"git missing, no marketplace files yet: expected a warning, got {err!r}"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can write a read-only file")
+def test_spawn_stops_before_writing_when_gitignore_cannot_be_written(tmp_path, capsys):
+    """Guard. A marketplace pair written without its ignore rule is one `git add -A` from being
+    committed, so a `.gitignore` that cannot be written must stop the run before the pair exists.
+    Catches the pair written first, and a traceback in place of a message."""
+    root = git_repo(tmp_path, "dist/\n")
+    (root / ".gitignore").chmod(0o444)
+
+    with pytest.raises(SystemExit) as stopped:
+        spawn_into(tmp_path, HUB_LOCAL_SPEC)
+
+    written = sorted(marketplace_names(root))
+    assert stopped.value.code == 2, f"read-only .gitignore: expected exit code 2, got {stopped.value.code!r}"
+    assert written == [], f"read-only .gitignore: marketplace files were written anyway: {written}"
+    assert ".gitignore" in capsys.readouterr().err, "read-only .gitignore: the refusal must name .gitignore"
+
+
+def test_local_marketplace_rules_keep_the_gitignore_line_endings(tmp_path):
+    """Guard. A `.gitignore` committed with CRLF line endings must gain the rules in CRLF and
+    keep every byte it had: a rewrite to LF is whole-file churn in a tracked file.
+    Catches a file read and written back through newline translation."""
+    root = git_repo(tmp_path, "dist/\r\nnode_modules/\r\n")
+    before = (root / ".gitignore").read_bytes()
+
+    spawn_into(tmp_path, HUB_LOCAL_SPEC)
+
+    after = (root / ".gitignore").read_bytes()
+    assert after.startswith(before), f"CRLF .gitignore {before!r}: existing bytes changed, now {after!r}"
+    assert b"\n" not in after.replace(b"\r\n", b""), f"CRLF .gitignore {before!r}: appended lines use bare LF, now {after!r}"
+
+
+# (row id, spec key holding the hub's marketplace name)
+HUB_NAME_CLASH_ROWS = [
+    ("claude-name", {**HUB_LOCAL_SPEC, "claude_marketplace": {"name": "pair-local"}}),
+    ("codex-name", {**HUB_LOCAL_SPEC, "codex": {"marketplace_name": "pair-local"}}),
+]
+
+
+@pytest.mark.parametrize("spec", [row[1] for row in HUB_NAME_CLASH_ROWS], ids=[row[0] for row in HUB_NAME_CLASH_ROWS])
+def test_spec_whose_hub_marketplace_is_named_like_the_local_one_is_refused(tmp_path, capsys, spec):
+    """Guard. If the hub's marketplace is itself called `<name>-local`, the local pair would
+    replace it on every machine that adds both.
+    Catches a spec accepted with the two names equal."""
+    with pytest.raises(SystemExit) as stopped:
+        spawn_into(tmp_path, spec)
+
+    err = capsys.readouterr().err
+    assert stopped.value.code == 2, f"hub marketplace named 'pair-local': expected exit code 2, got {stopped.value.code!r}"
+    assert "traps.md#marketplace-name-collision" in err, f"hub marketplace named 'pair-local': refusal must cite the trap, got {err!r}"
 
 
 @pytest.mark.parametrize("spec", [SIBLINGS_SPEC, HUB_LOCAL_DEV_SPEC], ids=["siblings", "hub-local-with-dev"])

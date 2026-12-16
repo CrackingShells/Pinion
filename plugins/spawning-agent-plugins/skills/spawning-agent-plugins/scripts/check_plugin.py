@@ -66,12 +66,28 @@ def _git(root: Path, *args: str) -> str:
         return ""
 
 
+def git_state(root: Path) -> str:
+    """Whether git can answer questions about `root`: "none" when no `.git` exists at or above it
+    (definitely not a work tree), "ok" when git runs and `root` is inside a work tree, "broken"
+    when a `.git` is there but git cannot say so (git missing from PATH, a fatal error)."""
+    if not any((candidate / ".git").exists() for candidate in (root, *root.parents)):
+        return "none"
+    return "ok" if _git(root, "rev-parse", "--is-inside-work-tree") == "true" else "broken"
+
+
 def git_tracked(root: Path, rel: str) -> bool | None:
-    """Whether git tracks (has in its index) the path `rel` under `root`; None when `root` is not
-    a git work tree or git is missing, so there is nothing to ask."""
-    if _git(root, "rev-parse", "--is-inside-work-tree") != "true":
+    """Whether git tracks (has in its index) the path `rel` under `root`; False outside any work
+    tree; None when git cannot tell (`git_state` is "broken")."""
+    state = git_state(root)
+    return None if state == "broken" else state == "ok" and bool(_git(root, "ls-files", "--", rel))
+
+
+def git_ignored(root: Path, rel: str) -> bool | None:
+    """Whether git's own ignore rules apply to the path `rel` under `root`, as `git check-ignore`
+    decides (a later negation included); None when `root` is not a work tree git can be asked about."""
+    if git_state(root) != "ok":
         return None
-    return bool(_git(root, "ls-files", "--", rel))
+    return bool(_git(root, "check-ignore", "--no-index", "--", rel))
 
 
 def find_root(start: Path) -> Path:
@@ -282,7 +298,7 @@ def _check_hub_local_marketplace(
     `markets` maps each marketplace file's path to its parsed content, None when absent. Without a
     spec the checker cannot tell hub mode, and a same-repo marketplace is committed on purpose, so
     only a file named `*-local` (what `spawn` writes for `marketplace.local`) is held to the rule.
-    No git, or `root` outside a work tree: a note, since nothing could be asked.
+    A `.git` that git cannot be run against: a note, since nothing could be asked.
     """
     spec = _spawn_plugin().load_spec(spec_path) if spec_path is not None else None
     if spec is not None and not spec.get("marketplace"):
@@ -298,7 +314,7 @@ def _check_hub_local_marketplace(
                 "untrack it (git rm --cached) and keep it gitignored (references/traps.md#hub-branch-testing)"
             )
         elif tracked is None:
-            notes.append(f"{rel}: not checked for being tracked by git ({root} is not a git work tree, or git is missing)")
+            notes.append(f"{rel}: not checked for being tracked by git (a .git is there, but git could not be run)")
     if spec is not None and spec["marketplace"].get("local"):
         expected = f"{spec['name']}-local"
         used = {eco for entry in _spawn_plugin().plugin_entries(spec) for eco in entry["ecosystems"]}
