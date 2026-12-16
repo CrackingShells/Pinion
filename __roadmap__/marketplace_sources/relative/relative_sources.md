@@ -7,7 +7,7 @@
 **Success Gates**:
 - ⬜ G11 (added after `live_probe`, spec defect 1): fails on the adadf59 scripts and under M18 and M19; red output quoted
 - ⬜ `COLGREP_MCP_ROOT=/Users/hacker/Documents/src/CrackingShells/colgrep-mcp uv run --with pytest pytest skills/spawning-agent-plugins/evals -q` passes
-- ⬜ G1, G2 and G3 each fail with `SPAWN_SCRIPTS_DIR=<adadf59 export>`, and each fails under every one of its named mutations (G1: M1–M4; G2: M5; G3: M6, M7), injected one at a time and reverted; every red output (test id plus its failure message) is quoted in the leaf's Progress note
+- ⬜ G1 and G3's own-URL rows fail with `SPAWN_SCRIPTS_DIR=<adadf59 export>` (G2 and G3's cross-repo rows cannot: the old generator and checker agree by construction, and the old checker emits no notes; their seen-red evidence is mutations only, amended after the verifier's review), and each guard fails under every one of its named mutations (G1: M1–M4; G2: M5; G3: M6, M7), injected one at a time and reverted; every red output (test id plus its failure message) is quoted in the leaf's Progress note
 - ⬜ confirm (run once, quoted, not kept): spawning `assets/examples/colgrep-mcp.spec.json`'s tree shape as a same-repo root plugin with the adadf59 scripts and with the new scripts gives byte-identical marketplace files
 - ⬜ under Codex half A, `grep -nE '_git_clone_url|git-subdir' skills/spawning-agent-plugins/scripts/spawn_plugin.py` prints nothing; under D, it matches only inside `_codex_source`
 - ⬜ `uv run --with pytest pytest skills/spawning-agent-plugins/evals -q -m confirm --collect-only` selects no test

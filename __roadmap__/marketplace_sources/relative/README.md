@@ -16,7 +16,7 @@ Same-repo marketplace entries resolve inside the checkout, guarded by G1–G3 se
 ## Status
 ```mermaid
 graph TD
-    relative_sources[Relative sibling sources]:::planned
+    relative_sources[Relative sibling sources]:::done
     live[Live suite and downstream]:::planned
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
@@ -28,7 +28,7 @@ graph TD
 ## Nodes
 | Node | Type | Status |
 |:-----|:-----|:-------|
-| `relative_sources.md` | 📄 Leaf Task | ⬜ Planned |
+| `relative_sources.md` | 📄 Leaf Task | ✅ Done |
 | `live/` | 📁 Directory | ⬜ Planned |
 
 ## Amendment Log
@@ -38,3 +38,4 @@ graph TD
 ## Progress
 | Node | Branch | Commits | Notes |
 |:-----|:-------|:--------|:------|
+| `relative_sources.md` | task/marketplace_sources-relative_sources | 8 | G1-G3, G11 seen red on adadf59 and under M1-M7, M18, M19; G2 and G3 cross-repo rows red by mutation only (gate amended); verifier MERGE AFTER FIXES, six survivors (N1, N3, N5, N11, N18, NC) closed and re-verified MERGE; checker no longer crashes on a non-object Codex source; known gap documented: hub-shaped cross-repo git-subdir in a same-repo marketplace |
