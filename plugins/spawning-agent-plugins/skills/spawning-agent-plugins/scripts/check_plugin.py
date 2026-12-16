@@ -325,7 +325,10 @@ def _check_hub_local_marketplace(
             if eco not in used:
                 continue
             if rel not in present:
-                problems.append(f"{rel}: missing, but the spec sets marketplace.local (run spawn_plugin.py spawn)")
+                notes.append(
+                    f"{rel}: not generated yet (the spec sets marketplace.local and the file is gitignored, "
+                    "so a fresh clone has none); run spawn_plugin.py spawn to write it"
+                )
             elif present[rel].get("name") != expected:
                 problems.append(
                     f"{rel}: named {present[rel].get('name')!r}, but the local marketplace must be named {expected!r} "

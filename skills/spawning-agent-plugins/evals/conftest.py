@@ -42,6 +42,7 @@ __all__ = [
     "git_repo",
     "without_git_on_path",
     "git_worktree",
+    "commit_and_clone",
     "run_git",
     "is_git_ignored",
     "tree_digest",
@@ -166,6 +167,15 @@ def git_worktree(tmp_path: Path, name: str = "repo") -> Path:
     root = tmp_path / name
     run_git(origin, "worktree", "add", "-q", "--detach", str(root))
     return root
+
+
+def commit_and_clone(tmp_path: Path, root: Path, name: str = "clone") -> Path:
+    """Commit everything git does not ignore in the work tree `root` and `git clone` it to
+    `tmp_path/<name>`, the checkout a CI job starts from. Returns the clone's root."""
+    run_git(root, "add", "-A")
+    run_git(root, *_GIT_IDENTITY, "commit", "-q", "-m", "fixture")
+    run_git(tmp_path, "clone", "-q", str(root), str(tmp_path / name))
+    return tmp_path / name
 
 
 def without_git_on_path(monkeypatch, tmp_path: Path) -> None:

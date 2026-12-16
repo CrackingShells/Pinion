@@ -237,7 +237,10 @@ and regenerates them on every run. Never commit them: `spawn` refuses to
 overwrite a tracked one and `check_plugin.py` reports it
 (`references/traps.md#hub-branch-testing`). Pass `--spec` to the checker:
 without it, a tracked local marketplace is recognised only by its `-local`
-name, and a tracked file carrying the hub's name goes unreported. Then, from the checkout:
+name, and a tracked file carrying the hub's name goes unreported. The pair is
+gitignored, so a fresh clone (CI) has none: the checker prints a "not generated
+yet" note for a missing file, never a problem, and `spawn` writes it. Then, from
+the checkout:
 
 | Client | Install the checkout |
 |:--|:--|
