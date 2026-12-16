@@ -17,11 +17,12 @@ Found while packaging `marcorusc/mcp-biomodelling-servers` (PR marcorusc/mcp-bio
 | Report | Covers | Latest |
 |:-------|:-------|:------:|
 | [01-architecture_both_lanes_v0.md](01-architecture_both_lanes_v0.md) | Approved plan for both lanes: relative sibling sources (same-repo mode) and an opt-in gitignored local marketplace (hub mode); probes P1–P8, guards G1–G10, trials, code-health gates, execution model | ✓ |
+| [01-findings_live_probe_v0.md](01-findings_live_probe_v0.md) | Live probe P1–P8 on Codex 0.166.0 and Claude Code 2.1.316 in throwaway homes: Codex half decided (A), no offline branch form on either host, offline `git-subdir` red baseline reproducible, installed-tree paths | ✓ |
 
 Round 01 supersedes round 00's architecture and test definition where they differ.
 
 ## Status
 
 - In progress. Campaign roadmap: [`__roadmap__/marketplace_sources/`](../../__roadmap__/marketplace_sources/README.md).
-- Next step: leaf `live_probe` (probes P1–P8, recorded as `01-findings_…`).
+- Next step: leaf `relative_sources`. Probes P1–P8 are answered in `01-findings_live_probe_v0.md` (Codex half: A).
 - Tracked by the macOS reminder `id: skills-spawning-plugins-marketplace-source-pinning` (list *Agent Skills*).
