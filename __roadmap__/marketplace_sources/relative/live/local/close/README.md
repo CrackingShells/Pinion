@@ -38,8 +38,10 @@ graph TD
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |
 |:---|:-----|:-------|:------------|:----------|
+| A1 | 2026-12-16 | integration review after L4 | `review_fixes.md` | coordinator found `check_plugin.py --spec` fails on a fresh clone of a hub+local repo (gitignored files absent), which would turn Pinion's release drift job red after the dogfood merges; trial matrix D1 found the traps.md repair sentence imprecise. Fixed on each lane's branch point so each stacked PR ships correct |
 
 ## Progress
 | Node | Branch | Commits | Notes |
 |:-----|:-------|:--------|:------|
 | `pinion_dogfood.md` | task/marketplace_sources-pinion_dogfood | 2 | spawn changed only plugin.spec.json and .gitignore; both paths ignored and untracked; checker ok; claude plugin validate passed; all four plugins installed from pinion-local in both hosts, 16/16 SKILL.md sha256 match; SKILL.md 'Test a checkout' commands worked as written; coordinator regenerated pinion-local in the integration worktree after merge (ignored, checker ok) |
+| `trial_matrix.md` | task/marketplace_sources-trial_matrix | 1 | 10 rows, 30/30 pairs, every phase as expected in both hosts; upgrade path: traps.md text worked as written (D1 wording nit); three live-suite coverage gaps noted as optional, not blocking |
