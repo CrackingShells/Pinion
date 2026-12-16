@@ -10,7 +10,8 @@
   "license": "AGPL-3.0-or-later",
   "ecosystems": ["claude", "codex", "agent-plugins"],
   "marketplace": {
-    "hub": "https://github.com/CrackingShells/Nest"
+    "hub": "https://github.com/CrackingShells/Nest",
+    "local": true
   },
   "plugins": [
     {

@@ -44,7 +44,7 @@ Same-repo marketplaces install the checkout they were added from, and hub-mode r
 ```mermaid
 graph TD
     live_probe[Live probe P1-P8]:::done
-    relative[Relative sources]:::inprogress
+    relative[Relative sources]:::done
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -56,7 +56,7 @@ graph TD
 | Node | Type | Status |
 |:-----|:-----|:-------|
 | `live_probe.md` | 📄 Leaf Task | ✅ Done |
-| `relative/` | 📁 Directory | 🔄 In Progress |
+| `relative/` | 📁 Directory | ✅ Done |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |

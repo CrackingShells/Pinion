@@ -10,3 +10,7 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# spawning-agent-plugins: local dev marketplace (hub mode)
+/.claude-plugin/marketplace.json
+/.agents/plugins/marketplace.json

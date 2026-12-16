@@ -21,8 +21,16 @@ Found while packaging `marcorusc/mcp-biomodelling-servers` (PR marcorusc/mcp-bio
 
 Round 01 supersedes round 00's architecture and test definition where they differ.
 
+## Round 02 (2026-12-16)
+
+| Report | Covers | Latest |
+|:-------|:-------|:------:|
+| [02-findings_trial_matrix_v0.md](02-findings_trial_matrix_v0.md) | Pairwise live trial matrix: 10 rows, 30/30 pairs, both hosts, every result as expected; upgrade path from 1.1.0 repaired by the `traps.md` text | ✓ |
+| [02-findings_pinion_dogfood_v0.md](02-findings_pinion_dogfood_v0.md) | Pinion opts into `pinion-local`: only the spec and `.gitignore` change, all four plugins install from the checkout in both hosts | ✓ |
+| [02-findings_fork_check_v0.md](02-findings_fork_check_v0.md) | Installs from the pushed downstream fork branch on GitHub in both hosts; control on the fork's `main` shows Codex sourcing upstream | ✓ |
+
 ## Status
 
-- In progress. Campaign roadmap: [`__roadmap__/marketplace_sources/`](../../__roadmap__/marketplace_sources/README.md).
-- Next step: leaf `relative_sources`. Probes P1–P8 are answered in `01-findings_live_probe_v0.md` (Codex half: A).
-- Tracked by the macOS reminder `id: skills-spawning-plugins-marketplace-source-pinning` (list *Agent Skills*).
+- Implementation complete. Pinion PRs, stacked: CrackingShells/Pinion#7 (relative sources), #8 (hub-mode local marketplace), #9 (Pinion dogfood and trial records).
+- Downstream: branch `fix/relative-codex-marketplace-sources` pushed to `LittleCoinCoin/mcp-biomodelling-servers`; the PR to `marcorusc` is not opened yet.
+- Tracked by the macOS reminder `id: skills-spawning-plugins-marketplace-source-pinning` (list *Agent Skills*), closed only on Eliott's word.

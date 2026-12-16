@@ -17,7 +17,7 @@ Host behavior observed by a kept live guard, and the downstream fix ready for El
 ```mermaid
 graph TD
     live_suite[Live install suite]:::done
-    local[Local dev marketplace]:::inprogress
+    local[Local dev marketplace]:::done
     downstream_pr[Downstream PR prep]:::done
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
@@ -30,7 +30,7 @@ graph TD
 | Node | Type | Status |
 |:-----|:-----|:-------|
 | `live_suite.md` | 📄 Leaf Task | ✅ Done |
-| `local/` | 📁 Directory | 🔄 In Progress |
+| `local/` | 📁 Directory | ✅ Done |
 | `downstream_pr.md` | 📄 Leaf Task | ✅ Done |
 
 ## Amendment Log
