@@ -38,6 +38,8 @@ __all__ = [
     "marketplace_entries",
     "resolve_entry_dir",
     "write_legacy_pinned_marketplaces",
+    "strip_json_key",
+    "without",
     "CLAUDE_MARKETPLACE",
     "CODEX_MARKETPLACE",
     "ROOT_SPEC",
@@ -86,6 +88,11 @@ NESTED_DEV_SPEC = {
         },
     ],
 }
+
+
+def without(spec: dict, key: str) -> dict:
+    """A copy of `spec` lacking `key`."""
+    return {k: v for k, v in spec.items() if k != key}
 
 
 def spawn_into(tmp_path: Path, spec: dict) -> Path:
@@ -165,6 +172,14 @@ def write_legacy_pinned_marketplaces(root: Path, url: str, plugins: dict[str, st
     }
     (root / CLAUDE_MARKETPLACE).write_text(json.dumps(claude, indent=2) + "\n")
     (root / CODEX_MARKETPLACE).write_text(json.dumps(codex, indent=2) + "\n")
+
+
+def strip_json_key(root: Path, rel: str, key: str) -> None:
+    """Rewrite the JSON object at `root/rel` without its top-level `key`."""
+    path = root / rel
+    data = json.loads(path.read_text())
+    del data[key]
+    path.write_text(json.dumps(data, indent=2) + "\n")
 
 
 def pytest_configure(config) -> None:

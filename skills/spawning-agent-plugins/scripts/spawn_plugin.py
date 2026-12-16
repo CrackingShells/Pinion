@@ -358,12 +358,17 @@ def build_claude_marketplace(spec: dict, entries: list[tuple[dict, str]]) -> dic
     `plugins[]` item for a multi-plugin spec. No entry ever carries `version`, `ref` or `sha`.
     """
     market = spec.get("claude_marketplace", {})
+    author = spec.get("author")
+    if not (isinstance(author, dict) and author.get("name")):
+        _die(
+            "Claude Code refuses a marketplace without an `owner` (it will not add, validate or install it), "
+            "and the owner is the spec's `author`: set `author` with a `name` in the spec"
+        )
     out = {
         "name": market.get("name", f"{spec['name']}-marketplace"),
         "description": market.get("description", f"Marketplace for {spec['name']}."),
+        "owner": author,
     }
-    if spec.get("author"):
-        out["owner"] = spec["author"]
     out["plugins"] = [
         {
             "name": entry["name"],

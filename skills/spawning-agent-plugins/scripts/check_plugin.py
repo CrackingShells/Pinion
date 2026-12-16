@@ -221,6 +221,10 @@ def collect_problems(root: Path, spec_path: Path | None = None, notes: list[str]
     except ValueError as exc:
         return [str(exc)]
 
+    owner = (claude_market or {}).get("owner")
+    if claude_market is not None and not (isinstance(owner, dict) and owner.get("name")):
+        say(".claude-plugin/marketplace.json has no `owner` object with a `name`: Claude Code refuses to add, validate or install it")
+
     for plugin_root in roots:
         try:
             problems.extend(_collect_plugin_problems(plugin_root, root, claude_market, codex_market, notes))

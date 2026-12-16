@@ -20,6 +20,8 @@ from conftest import (
     marketplace_entries,
     resolve_entry_dir,
     spawn_into,
+    strip_json_key,
+    without,
     write_legacy_pinned_marketplaces,
 )
 
@@ -118,3 +120,29 @@ def test_cross_repo_git_subdir_entry_gets_no_pinning_note(tmp_path):
     pinning_notes = [n for n in notes if PINNING_ANCHOR in n]
     assert problems == [], f"cross-repo entry cloning {other_repo!r} must not be a problem, got {problems}"
     assert pinning_notes == [], f"cross-repo entry cloning {other_repo!r} must get no pinning note, got {pinning_notes}"
+
+
+def test_generator_refuses_a_claude_marketplace_without_an_owner(tmp_path, capsys):
+    """Guard. Claude Code refuses to add, validate or install a marketplace with no `owner`,
+    and Codex accepts the same file, so only a Claude user sees it, at install time.
+    Catches a generator that writes the owner-less file instead of stopping."""
+    with pytest.raises(SystemExit) as stopped:
+        spawn_into(tmp_path, without(SIBLINGS_SPEC, "author"))
+
+    err = capsys.readouterr().err
+    assert stopped.value.code == 2, f"spec without author: expected exit code 2, got {stopped.value.code!r}"
+    assert not (tmp_path / "repo" / CLAUDE_MARKETPLACE).exists(), "spec without author: a Claude marketplace file was written"
+    assert "owner" in err and "author" in err, f"spec without author: the refusal must name `owner` and `author`, got {err!r}"
+
+
+def test_checker_reports_a_claude_marketplace_without_an_owner(tmp_path):
+    """Guard. A marketplace file edited by hand, or written by an older generator, can lack
+    `owner`; the checker is where its owner learns that Claude Code will refuse it.
+    Catches a checker that stays silent."""
+    root = spawn_into(tmp_path, SIBLINGS_SPEC)
+    strip_json_key(root, CLAUDE_MARKETPLACE, "owner")
+
+    problems = collect_problems(root)
+
+    owner_problems = [p for p in problems if "owner" in p and CLAUDE_MARKETPLACE in p]
+    assert len(owner_problems) == 1, f"marketplace file without owner: expected one owner problem, got {problems}"

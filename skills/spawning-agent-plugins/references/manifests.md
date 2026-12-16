@@ -79,7 +79,9 @@ only, so do not rely on it here. The file is *not* at the root as
 with no plugin root (`traps.md#root-mcp-json`).
 
 `.claude-plugin/marketplace.json`: `name`, `description`, `owner {name,
-email}`, `plugins[{name, source, description}]`. `source: "./"` means the
+email}`, `plugins[{name, source, description}]`. `owner` is required: Claude Code refuses to add, validate or install a marketplace
+without it, so `spawn` stops when the spec has no `author.name` and the checker
+reports a file lacking one. `source: "./"` means the
 repository root is the plugin; `"./<dir>"` lists a sibling or the
 maintainer plugin (`"./dev"`) from the same clone. Marketplace names and plugin names are separate namespaces
 (`traps.md#namespaces`). `claude plugin validate <repo>` validates this file
