@@ -28,6 +28,7 @@ import ast
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -47,12 +48,30 @@ AGENT_PLUGIN_FIELDS = {"$schema", "name", "version", "description", "author", "h
 FORBIDDEN_MCP_ENV_KEYS = {"PLUGIN_ROOT", "PLUGIN_DATA"}
 HOOK_LAUNCHER = 'uv run --no-project --quiet python "${CLAUDE_PLUGIN_ROOT}/'
 PORTABLE_HOOKS_FILE = "hooks/hooks.json"
+CLAUDE_MARKETPLACE_FILE = ".claude-plugin/marketplace.json"
+CODEX_MARKETPLACE_FILE = ".agents/plugins/marketplace.json"
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
 def event_file_stem(event: str) -> str:
     """The file that holds one non-portable event is named after it: WorktreeRemove -> worktree-remove."""
     return re.sub(r"(?<!^)(?=[A-Z])", "-", event).lower()
+
+
+def _git(root: Path, *args: str) -> str:
+    """Stdout of `git <args>` run in `root`, stripped; "" when git is missing or the command fails."""
+    try:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def git_tracked(root: Path, rel: str) -> bool | None:
+    """Whether git tracks (has in its index) the path `rel` under `root`; None when `root` is not
+    a git work tree or git is missing, so there is nothing to ask."""
+    if _git(root, "rev-parse", "--is-inside-work-tree") != "true":
+        return None
+    return bool(_git(root, "ls-files", "--", rel))
 
 
 def find_root(start: Path) -> Path:

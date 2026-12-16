@@ -96,7 +96,7 @@ def test_local_marketplace_paths_are_git_ignored(tmp_path, gitignore, kept_ignor
     """Guard. The local pair must never be committed (it would publish a second marketplace
     beside the hub), so git itself must ignore exactly the two files at the root, and running
     `spawn` again must leave `.gitignore` as it is.
-    Catches a line appended twice, a pattern that is misspelt or unanchored (hiding a real
+    Catches a line appended twice, a pattern that is misspelt or a bare `marketplace.json` (hiding a real
     marketplace file in a subdirectory), and a line joined onto the last line of a file that
     lacks a trailing newline (which un-ignores the rule that line held)."""
     root = git_repo(tmp_path, gitignore)

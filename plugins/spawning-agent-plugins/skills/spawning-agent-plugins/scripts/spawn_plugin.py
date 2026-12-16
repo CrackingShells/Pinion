@@ -41,7 +41,6 @@ import argparse
 import json
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -51,7 +50,18 @@ HERE = Path(__file__).resolve().parent
 HOOK_TEMPLATE = HERE.parent / "assets" / "hooks" / "policy_template.py"
 
 sys.path.insert(0, str(HERE))
-from check_plugin import PORTABLE_EVENTS, event_file_stem  # noqa: E402  (the checker owns both)
+from check_plugin import (  # noqa: E402  (the checker owns the shared constants and the one git wrapper)
+    CLAUDE_MARKETPLACE_FILE,
+    CODEX_MARKETPLACE_FILE,
+    PORTABLE_EVENTS,
+    _git,
+    event_file_stem,
+    git_tracked,
+)
+
+LOCAL_MARKETPLACE_FILES = (CLAUDE_MARKETPLACE_FILE, CODEX_MARKETPLACE_FILE)
+LOCAL_GITIGNORE_COMMENT = "# spawning-agent-plugins: local dev marketplace (hub mode)"
+
 
 # --- spec ------------------------------------------------------------------------------
 
@@ -89,6 +99,8 @@ def load_spec(path: Path) -> dict:
             "Ask a human which repository that is; never guess it from `repository` (this "
             "plugin's own repo) or from the marketplace name."
         )
+    if "local" in (spec.get("marketplace") or {}) and not isinstance(spec["marketplace"]["local"], bool):
+        _die(f"marketplace.local must be true or false, got {spec['marketplace']['local']!r}")
     if spec.get("hooks"):
         _check_hooks_spec(spec["hooks"])
     if spec.get("plugins"):
@@ -513,13 +525,17 @@ class Writer:
         # not tell an operator to run --force on a file the generator refuses to overwrite.
         self.protected: list[str] = []
 
-    def put(self, rel: str, text: str) -> None:
+    def put(self, rel: str, text: str, *, overwrite: bool = False) -> None:
+        """Write `text` to `rel`. A file that exists is left alone when it already matches, and
+        otherwise reported as skipped, unless `--force` or `overwrite` (for a derived file nobody
+        edits by hand) rewrites it."""
         path = self.root / rel
         if path.exists() and not self.force:
             if _same(path, text):
                 return
-            self.skipped.append(rel + _key_diff(path, text))
-            return
+            if not overwrite:
+                self.skipped.append(rel + _key_diff(path, text))
+                return
         self.written.append(rel)
         if not self.dry_run:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -562,6 +578,21 @@ class Writer:
         if not self.dry_run:
             path.write_text(_dump(current))
 
+    def ensure_ignored(self, rels: tuple[str, ...]) -> None:
+        """Make `.gitignore` list each of `rels` (anchored to the root) under the local-marketplace
+        comment, adding only what is missing; the file is created when absent."""
+        path = self.root / ".gitignore"
+        current = path.read_text() if path.exists() else ""
+        have = {line.strip() for line in current.splitlines()}
+        missing = [f"/{rel}" for rel in rels if f"/{rel}" not in have]
+        if not missing:
+            return
+        block = missing if LOCAL_GITIGNORE_COMMENT in have else [LOCAL_GITIGNORE_COMMENT, *missing]
+        separator = ("" if not current or current.endswith("\n") else "\n") + ("\n" if current else "")
+        (self.merged if path.exists() else self.written).append(".gitignore")
+        if not self.dry_run:
+            path.write_text(current + separator + "\n".join(block) + "\n")
+
 
 def _prefixed(dir_: str, rel: str) -> str:
     """`rel` inside a plugin's own directory: unprefixed for a root plugin (`dir_ == ""`)."""
@@ -580,6 +611,17 @@ def spawn(spec: dict, root: Path, *, force: bool, dry_run: bool) -> Writer:
     `merge_marketplace` call per ecosystem, never one per plugin.
     """
     w = Writer(root, force=force, dry_run=dry_run)
+
+    marketplace = spec.get("marketplace")
+    local = bool(marketplace and marketplace.get("local"))
+    tracked = [rel for rel in LOCAL_MARKETPLACE_FILES if local and git_tracked(root, rel)]
+    if tracked:
+        _die(
+            f"{', '.join(tracked)} tracked by git: with `marketplace.local` the file is the gitignored local "
+            "marketplace, regenerated on every run, so spawning would overwrite a committed file (and a committed "
+            "one publishes a second marketplace beside the hub). Untrack it (`git rm --cached <file>`) or drop "
+            "`marketplace.local`; see references/traps.md#hub-branch-testing"
+        )
 
     if (root / ".mcp.json").exists():
         print(
@@ -651,13 +693,37 @@ def spawn(spec: dict, root: Path, *, force: bool, dry_run: bool) -> Writer:
     # Claude Code and hard-error in Codex, so this repo writes neither marketplace file at all.
     # `load_spec` already refused a hub-mode spec recording no hub, so `marketplace["hub"]` is
     # guaranteed present whenever this is truthy (see `_marketplace_source_slug`).
-    if not spec.get("marketplace"):
+    # `marketplace.local` is the one exception: a `<name>-local` pair of the same two files, built by
+    # the same builders, so a maintainer can add the checkout itself. It is derived from the spec and
+    # gitignored, hence rewritten on every run and never merged.
+    if not marketplace:
         if claude_entries:
-            w.merge_marketplace(".claude-plugin/marketplace.json", build_claude_marketplace(spec, claude_entries))
+            w.merge_marketplace(CLAUDE_MARKETPLACE_FILE, build_claude_marketplace(spec, claude_entries))
         if codex_entries:
-            w.merge_marketplace(".agents/plugins/marketplace.json", build_codex_marketplace(spec, codex_entries))
+            w.merge_marketplace(CODEX_MARKETPLACE_FILE, build_codex_marketplace(spec, codex_entries))
+    elif local:
+        local_spec = _local_marketplace_spec(spec)
+        if claude_entries:
+            w.put(CLAUDE_MARKETPLACE_FILE, _dump(build_claude_marketplace(local_spec, claude_entries)), overwrite=True)
+        if codex_entries:
+            w.put(CODEX_MARKETPLACE_FILE, _dump(build_codex_marketplace(local_spec, codex_entries)), overwrite=True)
+        w.ensure_ignored(LOCAL_MARKETPLACE_FILES)
 
     return w
+
+
+def _local_marketplace_spec(spec: dict) -> dict:
+    """`spec` with both marketplace names overridden to `<name>-local` (and Codex's display name
+    suffixed), so the builders write the local pair. Never the hub's name: two marketplaces of
+    one name silently replace each other in Claude Code and hard-error in Codex."""
+    name = f"{spec['name']}-local"
+    codex = spec.get("codex", {})
+    display = codex.get("marketplace_displayName", spec.get("displayName", spec["name"]))
+    return {
+        **spec,
+        "claude_marketplace": {**spec.get("claude_marketplace", {}), "name": name},
+        "codex": {**codex, "marketplace_name": name, "marketplace_displayName": f"{display} (local)"},
+    }
 
 
 def _marketplace_source_slug(spec: dict) -> str:
@@ -696,13 +762,6 @@ says when to load it, `references/` for depth, `scripts/` for mechanical steps.
 
 
 # --- init -------------------------------------------------------------------------------------
-
-
-def _git(root: Path, *args: str) -> str:
-    try:
-        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return ""
 
 
 def detect_version_source(root: Path) -> str | None:
