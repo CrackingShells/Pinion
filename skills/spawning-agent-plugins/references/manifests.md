@@ -216,6 +216,38 @@ alongside the unchanged `claude_marketplace`/`codex.marketplace_name`
 sections — see `assets/examples/colgrep-mcp.spec.json` for a spec that
 declares all three.
 
+**An opt-in local pair.** `{"hub": "<repository URL>", "local": true}` makes
+`spawn()` write the two marketplace files after all, for a maintainer who
+needs to install a checkout (`traps.md#hub-branch-testing`): the same
+builders as a same-repo marketplace, so every entry's `source` is the
+relative `./<dir>` (Claude Code) or `{"source": "local", "path": "./<dir>"}`
+(Codex), with one change, the name. Both marketplaces are named
+`<name>-local` (`name` is the spec's top-level one, never
+`claude_marketplace.name` or `codex.marketplace_name`, which still name the
+hub's marketplace), and Codex's `interface.displayName` gets ` (local)`
+appended. The pair is derived from the spec, so it is rewritten on every run
+(`--force` or not, and never merged: an entry for a plugin removed from the
+spec disappears) and listed in `.gitignore` as `/.claude-plugin/marketplace.json`
+and `/.agents/plugins/marketplace.json` under the comment
+`# spawning-agent-plugins: local dev marketplace (hub mode)`. Git decides, not
+the text of `.gitignore`: a rule that a later negation undoes is appended
+again, and `spawn` stops if either path is still not ignored afterwards, or
+if `.gitignore` cannot be written, before it writes the pair. `spawn`
+refuses, writing nothing, when git tracks either path, with or without
+`--force`, and also when git cannot be run (a `.git` is there, `git` is not
+on `PATH`) while a pair file already exists; with no file to lose it writes
+and warns that tracking and ignoring went unchecked. `check_plugin.py`
+reports a tracked file in hub mode: given `--spec` it holds any marketplace
+file to that, and with `--spec` and `local` a pair that is there must carry the
+`-local` names. A pair that is not there is a note ("not generated yet"), never a
+problem: the files are gitignored, so a fresh clone, which is what CI checks,
+has none until `spawn` writes them. Without `--spec` it cannot tell hub mode, so it
+recognises a tracked local marketplace only by its `-local` name, and a
+tracked file carrying the hub's name goes unreported. `marketplace.local` is
+refused when `<name>-local` equals the hub's recorded marketplace name. `local` must be a boolean and needs `marketplace.hub`.
+Neither Claude Code nor Codex finds the pair on its own: the maintainer runs
+`marketplace add ./` (SKILL.md, "Test a checkout").
+
 ## Multi-plugin repositories
 
 One spec can declare several sibling plugins with a top-level `plugins[]`

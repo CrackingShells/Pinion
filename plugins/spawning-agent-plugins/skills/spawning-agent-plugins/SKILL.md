@@ -21,9 +21,9 @@ plugin.json                      Agent Plugins 1.0 manifest, also Codex's (extra
 mcp.json                         Agent Plugins 1.0 MCP manifest, also Codex's
                                   (auto-wired to ./mcp.json by convention)      [mcp]
 .claude-plugin/plugin.json       Claude Code manifest
-.claude-plugin/marketplace.json  Claude Code marketplace (product [+ dev] plugin) [not in hub mode]
+.claude-plugin/marketplace.json  Claude Code marketplace (product [+ dev] plugin) [hub mode: only with marketplace.local, gitignored]
 .claude-plugin/mcp.json          Claude Code MCP manifest (the only one with placeholders)
-.agents/plugins/marketplace.json Codex marketplace                             [not in hub mode]
+.agents/plugins/marketplace.json Codex marketplace                             [hub mode: only with marketplace.local, gitignored]
 hooks/hooks.json                 portable hook events; both loaders read it unasked [hooks]
 hooks/<event>.json               one file per event not every harness knows          [hooks]
 hooks/<name>_policy.py           one stdlib, fail-open hook script                  [hooks]
@@ -35,7 +35,9 @@ A multi-plugin spec repeats every path above once per `plugins[]` entry,
 prefixed by that entry's `dir` (`plugins/<name>/plugin.json`, and so on); a
 spec that sets the top-level `marketplace` key writes neither marketplace
 file at all, because another repository (a hub) owns that name
-(`references/traps.md#marketplace-name-collision`).
+(`references/traps.md#marketplace-name-collision`), unless it also sets
+`marketplace.local`: then both files are the gitignored `<name>-local` pair
+(see "Test a checkout" in step 4).
 
 Every manifest describes the same plugin: same `name`, same `version`, same
 launch command. Nothing enforces that but `scripts/check_plugin.py`, which is
@@ -70,10 +72,11 @@ Two more yes/no answers, orthogonal to the four above:
 | Question | When yes | Spec section |
 |:--|:--|:--|
 | Several plugins from one repo? | the repo holds more than one installable unit (e.g. several skills, each its own release line) | top-level `"plugins": [{"name", "dir", "description", ...}]` |
-| Does another repo own the marketplace name? | an organization already has (or is about to have) a hub repository listing every plugin under one name | top-level `"marketplace": {"hub": "<repository URL>"}` (suppresses both local marketplace files for every plugin this spec declares; `claude_marketplace.name` and `codex.marketplace_name` stay — they still name the hub's marketplace) |
+| Does another repo own the marketplace name? | an organization already has (or is about to have) a hub repository listing every plugin under one name | top-level `"marketplace": {"hub": "<repository URL>"}` (suppresses both marketplace files for every plugin this spec declares; `claude_marketplace.name` and `codex.marketplace_name` stay — they still name the hub's marketplace) |
+| Does a hub-mode maintainer need to install a checkout? | the hub follows each repo's default branch, so a branch, a fork or an uncommitted edit cannot be installed through it | `"marketplace": {"hub": "<repository URL>", "local": true}` (writes a gitignored `<name>-local` marketplace pair beside the hub's, never the hub's name; `spawn` refuses to overwrite one that git tracks) |
 
 A spec can set both: several sibling plugins, none of which write a local
-marketplace, because the hub lists all of them
+marketplace of their own, because the hub lists all of them
 (`references/manifests.md#multi-plugin-repositories`).
 
 ### 2. Write the spec
@@ -153,8 +156,8 @@ after the loop, not once per plugin, so a rerun after adding a fourth
 sibling adds exactly that sibling's entry and touches nothing else
 (`references/manifests.md#multi-plugin-repositories`). With the spec's
 top-level `marketplace` key set, neither marketplace file is written at
-all; a plugin only gets listed once whoever owns the hub adds it there by
-hand.
+all (but for the `marketplace.local` pair, below); a plugin only gets listed
+once whoever owns the hub adds it there by hand.
 
 With `hooks` on, a missing script is seeded from
 `assets/hooks/policy_template.py`: a dispatcher on `hook_event_name` that
@@ -220,6 +223,36 @@ single entry using the `github` shorthand among six using explicit URLs — ever
 shared the working shape, so there was no counter-example anywhere in the evidence. Read the load
 state afterwards too, and re-check the installed set: re-pointing a marketplace name can drop
 previously installed plugins out of it silently.
+
+#### Test a checkout
+
+A same-repo marketplace installs the checkout it was added from. A hub-mode
+repo has no marketplace of its own, and the hub follows each repository's
+default branch, so a branch or an uncommitted edit cannot be installed
+through it. Set `"marketplace": {"hub": "...", "local": true}` and `spawn`
+writes `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`
+named `<name>-local` (never the hub's name: two marketplaces of one name
+replace each other), with relative sources, adds both paths to `.gitignore`
+and regenerates them on every run. Never commit them: `spawn` refuses to
+overwrite a tracked one and `check_plugin.py` reports it
+(`references/traps.md#hub-branch-testing`). Pass `--spec` to the checker:
+without it, a tracked local marketplace is recognised only by its `-local`
+name, and a tracked file carrying the hub's name goes unreported. The pair is
+gitignored, so a fresh clone (CI) has none: the checker prints a "not generated
+yet" note for a missing file, never a problem, and `spawn` writes it. Then, from
+the checkout:
+
+| Client | Install the checkout |
+|:--|:--|
+| Claude Code | `claude plugin marketplace add ./`, then `claude plugin install <plugin>@<name>-local` |
+| Codex | `codex plugin marketplace add ./`, then `codex plugin add <plugin>@<name>-local` |
+| Agent Plugins 1.0 clients | load the plugin directory directly (Agent Plugins 1.0 §11.1); no marketplace is involved |
+| Claude Code alone, no marketplace | `claude --plugin-dir <plugin dir>` |
+
+Neither host picks the local pair up on its own: opening the repository in
+Claude Code or Codex shows nothing until `marketplace add ./` has run
+(probed on Claude Code 2.1.316 and Codex 0.166.0); `claude plugin validate .`
+accepts the `-local` pair.
 
 ### 5. Wire the version
 
@@ -328,7 +361,7 @@ Plugins 1.0 plugin` is the shape colgrep-mcp used.
 | `references/manifests.md` | filling a spec field you are unsure of; what each manifest may and may not contain; the placeholder rules table; multi-plugin repositories and hub marketplaces; the cross-format equivalence matrix |
 | `references/hooks.md` | designing the hook script: the per-event file rule and what each manifest may name, events, matcher names per harness, I/O contract, context cap, Cursor and Codex limits |
 | `references/versioning.md` | wiring the version bump: commitizen, semantic-release, npm, or none; independent sibling version lines; why tags need no migration |
-| `references/traps.md` | a plugin lists but does not connect, "Duplicate hooks file detected" at install, hooks do not fire, `x@x` install strings, stale uvx cache, Codex hooks, the marketplace-name collision, an assembled plugin tree drifting from its source, a Codex marketplace entry with an invalid auth enum, a generator fix that never reaches an already hub-mode repo |
+| `references/traps.md` | a plugin lists but does not connect, "Duplicate hooks file detected" at install, hooks do not fire, `x@x` install strings, stale uvx cache, Codex hooks, the marketplace-name collision, an assembled plugin tree drifting from its source, a Codex marketplace entry with an invalid auth enum, a generator fix that never reaches an already hub-mode repo, no way to install a branch of a hub-mode repo |
 
 ## Reporting problems
 

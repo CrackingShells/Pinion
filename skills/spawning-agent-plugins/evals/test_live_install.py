@@ -8,7 +8,17 @@ repository reached as `file://`.
 from __future__ import annotations
 
 import pytest
-from conftest import SIBLINGS_SPEC, add_and_install, sentinel_checkout, sentinel_upstream
+from conftest import (
+    CLAUDE_MARKETPLACE,
+    CODEX_MARKETPLACE,
+    HUB_LOCAL_DEV_SPEC,
+    HUB_LOCAL_SPEC,
+    SIBLINGS_SPEC,
+    add_and_install,
+    marketplace_names,
+    sentinel_checkout,
+    sentinel_upstream,
+)
 
 HOSTS = [("claude", "Claude Code"), ("codex", "Codex")]
 
@@ -28,4 +38,30 @@ def test_same_repo_marketplace_installs_the_checkout(tmp_path, live_host):
     assert found == expected, (
         f"{live_host}: marketplace added from {root}; expected the checkout's sentinels {expected}, "
         f"found {found} (upstream's are {upstream_tokens})"
+    )
+
+
+LOCAL_LAYOUTS = [("siblings", HUB_LOCAL_SPEC), ("siblings-with-dev", HUB_LOCAL_DEV_SPEC)]
+
+
+@pytest.mark.parametrize("live_host", [row[0] for row in HOSTS], ids=[row[1] for row in HOSTS], indirect=True)
+@pytest.mark.parametrize("spec", [row[1] for row in LOCAL_LAYOUTS], ids=[row[0] for row in LOCAL_LAYOUTS])
+def test_local_marketplace_installs_the_checkout(tmp_path, live_host, spec):
+    """Guard. A maintainer of a hub-mode repo opts into `marketplace.local`, adds the checkout
+    as a marketplace and installs its plugins; each host must install the checkout's own copy
+    from a marketplace named `<name>-local`, whatever name the hub gives its own.
+    Catches a spec key that writes no marketplace, one that writes it under the hub's name, and
+    a layout (a nested dev plugin) whose entries the host rejects."""
+    root, expected = sentinel_checkout(tmp_path, spec, spec["repository"])
+
+    names = marketplace_names(root)
+    assert names == {CLAUDE_MARKETPLACE: "pair-local", CODEX_MARKETPLACE: "pair-local"}, (
+        f"{live_host}: hub-mode spec with marketplace {spec['marketplace']!r}: expected both marketplace files "
+        f"named 'pair-local', found {names}"
+    )
+
+    found = add_and_install(live_host, tmp_path, root, list(expected))
+
+    assert found == expected, (
+        f"{live_host}: marketplace added from {root}; expected the checkout's sentinels {expected}, found {found}"
     )
