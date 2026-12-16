@@ -17,7 +17,7 @@ Hub-mode repos can opt into a gitignored `<name>-local` marketplace pair that in
 ```mermaid
 graph TD
     local_marketplace[Opt-in local marketplace]:::done
-    close[Close]:::planned
+    close[Close]:::inprogress
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -29,7 +29,7 @@ graph TD
 | Node | Type | Status |
 |:-----|:-----|:-------|
 | `local_marketplace.md` | 📄 Leaf Task | ✅ Done |
-| `close/` | 📁 Directory | ⬜ Planned |
+| `close/` | 📁 Directory | 🔄 In Progress |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |

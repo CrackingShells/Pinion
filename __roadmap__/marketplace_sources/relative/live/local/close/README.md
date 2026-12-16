@@ -16,9 +16,10 @@ Thorough local trials and the one remote fork-branch observation recorded, so th
 ## Status
 ```mermaid
 graph TD
-    trial_matrix[Trial matrix]:::planned
-    pinion_dogfood[Pinion dogfood]:::planned
+    trial_matrix[Trial matrix]:::done
+    pinion_dogfood[Pinion dogfood]:::done
     fork_check[Fork-branch check]:::planned
+    review_fixes[Integration review fixes]:::amendment
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -29,9 +30,10 @@ graph TD
 ## Nodes
 | Node | Type | Status |
 |:-----|:-----|:-------|
-| `trial_matrix.md` | 📄 Leaf Task | ⬜ Planned |
-| `pinion_dogfood.md` | 📄 Leaf Task | ⬜ Planned |
+| `trial_matrix.md` | 📄 Leaf Task | ✅ Done |
+| `pinion_dogfood.md` | 📄 Leaf Task | ✅ Done |
 | `fork_check.md` | 📄 Leaf Task | ⬜ Planned |
+| `review_fixes.md` | 📄 Leaf Task | 🔵 Amendment |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |
@@ -40,3 +42,4 @@ graph TD
 ## Progress
 | Node | Branch | Commits | Notes |
 |:-----|:-------|:--------|:------|
+| `pinion_dogfood.md` | task/marketplace_sources-pinion_dogfood | 2 | spawn changed only plugin.spec.json and .gitignore; both paths ignored and untracked; checker ok; claude plugin validate passed; all four plugins installed from pinion-local in both hosts, 16/16 SKILL.md sha256 match; SKILL.md 'Test a checkout' commands worked as written; coordinator regenerated pinion-local in the integration worktree after merge (ignored, checker ok) |
