@@ -124,13 +124,15 @@ def find_plugin_roots(root: Path) -> list[Path]:
 def _resolve_local_source_path(source) -> str | None:
     """The relative path a marketplace `source` points at, when it names a location in
     THIS repo: a plain string, or a dict whose `source` discriminator is `local` or
-    `git-subdir` (both always same-repo by construction). A dict's `path` is NOT treated
-    as repo-local for any other discriminator: Codex's `url` source legitimately carries
-    an optional `path` too (`Url { url, path: Option<String>, .. }`, for a subdirectory
-    inside a non-GitHub git host), so a cross-repo entry like `{"source": "url", "url":
-    "https://gitlab.com/other-org/monorepo.git", "path": "plugins/foo"}` — exactly the
-    shape a hub catalogue's real entries take — must resolve to None here, not to a path
-    inside this repo."""
+    `git-subdir`. The generator no longer writes `git-subdir`; it is still read as repo-local
+    because that is what a legacy 1.1.0 entry, which clones the plugin's own repository, is.
+    That is wrong for a hub-shaped `git-subdir` entry naming another repository inside a
+    same-repo marketplace: it is read as a path in this repo (a known gap, not handled here).
+    A dict's `path` is NOT treated as repo-local for any other discriminator: Codex's `url`
+    source legitimately carries an optional `path` too (`Url { url, path: Option<String>, ..
+    }`, for a subdirectory inside a non-GitHub git host), so a cross-repo entry like
+    `{"source": "url", "url": "https://gitlab.com/other-org/monorepo.git", "path":
+    "plugins/foo"}` must resolve to None here, not to a path inside this repo."""
     if isinstance(source, str):
         return source
     if isinstance(source, dict) and source.get("source") in ("local", "git-subdir") and "path" in source:

@@ -25,7 +25,8 @@ Subcommands:
     init             write an example spec next to the repo, prefilled from git and
                      from whatever version source the tree already has
     spawn            write the manifests from a spec (refuses to overwrite unless
-                     --force; marketplaces are merged, never clobbered; dev/README.md
+                     --force; marketplaces are merged (entries added, none
+                     rewritten) unless --force rewrites them; dev/README.md
                      is seeded once and never regenerated, --force included, once a
                      maintainer starts editing it by hand)
     install-snippet  print the README install section for the spec's names
@@ -545,7 +546,8 @@ class Writer:
             path.write_text(text)
 
     def merge_marketplace(self, rel: str, fresh: dict) -> None:
-        """Add the plugin entries a marketplace lacks; never rewrite the ones it has."""
+        """Add the plugin entries a marketplace lacks; without `--force`, never rewrite the ones it has
+        (`--force` rewrites the whole file from `fresh`)."""
         path = self.root / rel
         if not path.exists() or self.force:
             self.put(rel, _dump(fresh))
