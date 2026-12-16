@@ -164,8 +164,9 @@ becomes
 
 Keep each `path` as it is, drop `url`, and leave a hub catalogue's entries
 for plugins of other repositories alone: only an entry whose `url` is this
-repository is wrong. Then run `check_plugin.py --root .`: the notes are
-gone. `spawn --force` would also rewrite both files, but it overwrites every
+repository is wrong. Then run `check_plugin.py --root . --spec plugin.spec.json`: the pinning
+notes are gone and nothing else is printed (without `--spec` the checker still
+prints one advisory about skipped dev-plugin validation). `spawn --force` would also rewrite both files, but it overwrites every
 generated file from the spec, so use it only when nothing was hand-edited.
 
 ## The assembled plugin tree drifts from its source skill {#assembled-tree-drift}
