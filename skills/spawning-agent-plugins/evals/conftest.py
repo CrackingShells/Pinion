@@ -16,9 +16,13 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
+
+import pytest
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = Path(os.environ.get("SPAWN_SCRIPTS_DIR") or SKILL_ROOT / "scripts").resolve()
@@ -35,6 +39,13 @@ __all__ = [
     "spawn",
     "spawn_into",
     "run_git",
+    "live_host",
+    "throwaway_homes",
+    "host",
+    "sentinel_upstream",
+    "sentinel_checkout",
+    "installed_token",
+    "add_and_install",
     "marketplace_entries",
     "resolve_entry_dir",
     "write_legacy_pinned_marketplaces",
@@ -98,12 +109,13 @@ def without(spec: dict, key: str) -> dict:
     return {k: v for k, v in spec.items() if k != key}
 
 
-def spawn_into(tmp_path: Path, spec: dict) -> Path:
-    """Write `spec` as `plugin.spec.json` in a fresh repository root under `tmp_path`, run
-    `spawn` on it for real, and return that root."""
-    root = tmp_path / "repo"
+def spawn_into(tmp_path: Path, spec: dict, name: str = "repo") -> Path:
+    """Write `spec` as `plugin.spec.json` (`<name>.spec.json` for a `name` other than the
+    default) beside a fresh repository root `tmp_path/<name>`, run `spawn` on it for real, and
+    return that root."""
+    root = tmp_path / name
     root.mkdir()
-    spec_path = tmp_path / "plugin.spec.json"
+    spec_path = tmp_path / ("plugin.spec.json" if name == "repo" else f"{name}.spec.json")
     spec_path.write_text(json.dumps(spec))
     spawn(load_spec(spec_path), root, force=False, dry_run=False)
     return root
@@ -211,6 +223,115 @@ def set_entry_source(root: Path, rel: str, name: str, source) -> None:
         if entry["name"] == name:
             entry["source"] = source
     path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+# Live suite: the real `claude` and `codex` CLIs, in throwaway homes, never the user's own.
+HOST_TIMEOUT_SECONDS = 120
+_HOST_HOME_VARS = {"claude": ("CLAUDE_CONFIG_DIR",), "codex": ("CODEX_HOME", "HOME")}
+_GIT_IDENTITY = ("-c", "user.name=Live Suite", "-c", "user.email=live@example.invalid")
+
+
+@pytest.fixture
+def live_host(request) -> str:
+    """The host name ("claude" or "codex") a test is parametrized with (`indirect=True`);
+    skips the test unless `SPAWN_LIVE=1` is set and that host's CLI is on `PATH`."""
+    name = request.param
+    if os.environ.get("SPAWN_LIVE") != "1":
+        pytest.skip("live install tests drive the real host CLIs: set SPAWN_LIVE=1 to run them")
+    if shutil.which(name) is None:
+        pytest.skip(f"the `{name}` CLI is not on PATH, so its live install test cannot run")
+    return name
+
+
+def throwaway_homes(tmp_path: Path) -> dict[str, str]:
+    """An environment for a host command whose config, caches and `HOME` all live under
+    `tmp_path/home`, so the user's own `~/.claude` and `~/.codex` are never read or written."""
+    home = tmp_path / "home"
+    claude, codex = home / ".claude", home / ".codex"
+    for path in (claude, codex):
+        path.mkdir(parents=True)
+    return {**os.environ, "HOME": str(home), "CLAUDE_CONFIG_DIR": str(claude), "CODEX_HOME": str(codex)}
+
+
+def host(name: str, *args: str, env: dict, cwd: Path, tmp_path: Path) -> subprocess.CompletedProcess:
+    """Run `<name> <args>` (`name` is "claude" or "codex") in `cwd` with `env`, and return the
+    finished process; a non-zero exit fails with host, command and both output streams.
+
+    Refuses to run at all unless every home variable that host reads is set to a path under
+    `tmp_path`: one missing variable would send the command to the user's real configuration.
+    """
+    root = tmp_path.resolve()
+    for var in _HOST_HOME_VARS[name]:
+        value = env.get(var)
+        if not value or root not in Path(value).resolve().parents:
+            raise RuntimeError(f"refusing to run `{name}`: {var}={value!r} is not a path under {root}")
+    done = subprocess.run(
+        [name, *args], cwd=cwd, env=env, capture_output=True, text=True, timeout=HOST_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL
+    )
+    if done.returncode != 0:
+        raise RuntimeError(
+            f"`{name} {' '.join(args)}` exited {done.returncode}\nstdout: {done.stdout}\nstderr: {done.stderr}"
+        )
+    return done
+
+
+def _plant_sentinels(root: Path, spec: dict) -> dict[str, str]:
+    """Write `SENTINEL-<uuid4>` into each `plugins[]` plugin's `skills/<name>/SKILL.md` under
+    `root`, commit the tree, and return the tokens by plugin name."""
+    tokens = {}
+    for plugin in spec["plugins"]:
+        token = f"SENTINEL-{uuid.uuid4()}"
+        skill = root / plugin["dir"] / "skills" / plugin["name"] / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text(f"---\nname: {plugin['name']}\ndescription: Carries {token}.\n---\n\n{token}\n")
+        tokens[plugin["name"]] = token
+    run_git(root, "init", "-q", "-b", "main")
+    run_git(root, "add", "-A")
+    run_git(root, *_GIT_IDENTITY, "commit", "-q", "-m", "fixture")
+    return tokens
+
+
+def sentinel_upstream(tmp_path: Path, spec: dict) -> tuple[str, dict[str, str]]:
+    """The stand-in for the repository `spec` names as upstream: a bare repository holding
+    `spec`'s plugin layout with its own sentinels. Returns its `file://` URL and the tokens."""
+    bare = tmp_path / "upstream.git"
+    url = bare.as_uri()
+    work = spawn_into(tmp_path, {**spec, "repository": url}, name="upstream")
+    tokens = _plant_sentinels(work, spec)
+    run_git(work, "clone", "-q", "--bare", ".", str(bare))
+    return url, tokens
+
+
+def sentinel_checkout(tmp_path: Path, spec: dict, repository: str) -> tuple[Path, dict[str, str]]:
+    """The checkout a contributor adds the marketplace from: `spec` spawned with `repository`
+    as its upstream URL, each plugin carrying its own sentinel. Returns its root and the tokens."""
+    root = spawn_into(tmp_path, {**spec, "repository": repository})
+    return root, _plant_sentinels(root, spec)
+
+
+def installed_token(name: str, env: dict, market: str, plugin: str) -> str | None:
+    """The sentinel in the `plugin` tree host `name` installed from `market` into its throwaway
+    home, or None when nothing is installed there. Both hosts keep the tree at
+    `<home>/plugins/cache/<market>/<plugin>/<version>/` (`01-findings` P5)."""
+    home = Path(env[_HOST_HOME_VARS[name][0]])
+    for skill in sorted(home.glob(f"plugins/cache/{market}/{plugin}/*/skills/{plugin}/SKILL.md")):
+        return next(line for line in skill.read_text().splitlines() if line.startswith("SENTINEL-"))
+    return None
+
+
+def add_and_install(name: str, tmp_path: Path, root: Path, plugins: list[str]) -> dict[str, str | None]:
+    """Add the checkout `root` as a marketplace to host `name` in throwaway homes, install each
+    of `plugins`, and return the sentinel each installed tree carries (None: nothing installed)."""
+    env = throwaway_homes(tmp_path)
+    market = json.loads((root / _MARKETPLACE_FILES[name]).read_text())["name"]
+    add, install = {
+        "claude": (("plugin", "marketplace", "add"), ("plugin", "install")),
+        "codex": (("plugin", "marketplace", "add"), ("plugin", "add")),
+    }[name]
+    host(name, *add, str(root), env=env, cwd=tmp_path, tmp_path=tmp_path)
+    for plugin in plugins:
+        host(name, *install, f"{plugin}@{market}", env=env, cwd=tmp_path, tmp_path=tmp_path)
+    return {plugin: installed_token(name, env, market, plugin) for plugin in plugins}
 
 
 def pytest_report_header(config) -> str | None:
