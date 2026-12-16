@@ -125,6 +125,50 @@ this — it never reads the hub's marketplace at all — so check the hub
 repository directly, entry by entry, rather than trusting a clean dry run
 from the product side.
 
+## Listed, but installs fail or install upstream's copy {#marketplace-source-pinning}
+
+**Symptom.** A marketplace that lists plugins of its own repository shows
+them, but installing from a fork, a branch or a local checkout either fails
+(the branch does not exist upstream yet) or installs upstream's default
+branch, so the plugin you edited is not the one that loads. The root plugin
+works; the siblings and the dev plugin do not. `check_plugin.py` passes and
+prints a note naming the entry, the marketplace file and this anchor.
+
+**Cause.** spawning-agent-plugins 1.1.0 wrote every `plugins[]` sibling and
+dev plugin as a `git-subdir` source whose `url` is the plugin's own
+`repository`. `git-subdir` clones that URL's default branch, whatever
+checkout the marketplace was added from. The generator now writes relative
+sources, but `merge_marketplace` only appends entries a file lacks, so
+re-running `spawn` never rewrites the old ones.
+
+**Do.** In `.claude-plugin/marketplace.json`, replace each flagged entry's
+`source`:
+
+```json
+"source": {"source": "git-subdir", "url": "https://github.com/<owner>/<repo>.git", "path": "./plugins/alpha"}
+```
+becomes
+```json
+"source": "./plugins/alpha"
+```
+
+In `.agents/plugins/marketplace.json`, the same entry:
+
+```json
+"source": {"source": "git-subdir", "url": "https://github.com/<owner>/<repo>.git", "path": "./plugins/alpha"}
+```
+becomes
+```json
+"source": {"source": "local", "path": "./plugins/alpha"}
+```
+
+Keep each `path` as it is, drop `url`, and leave a hub catalogue's entries
+for plugins of other repositories alone: only an entry whose `url` is this
+repository is wrong. Then run `check_plugin.py --root . --spec plugin.spec.json`: the pinning
+notes are gone and nothing else is printed (without `--spec` the checker still
+prints one advisory about skipped dev-plugin validation). `spawn --force` would also rewrite both files, but it overwrites every
+generated file from the spec, so use it only when nothing was hand-edited.
+
 ## The assembled plugin tree drifts from its source skill {#assembled-tree-drift}
 
 **Symptom.** `check_plugin.py` and `claude plugin validate` both pass, the

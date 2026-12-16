@@ -35,8 +35,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SKILL_ROOT = HERE.parent
 
-sys.path.insert(0, str(SKILL_ROOT / "scripts"))
-from spawn_plugin import load_spec, spawn  # noqa: E402  (needs the sys.path.insert above)
+from conftest import load_spec, spawn  # conftest selects the scripts dir (SPAWN_SCRIPTS_DIR)
 
 SPEC_PATH = SKILL_ROOT / "assets" / "examples" / "colgrep-mcp.spec.json"
 

@@ -25,7 +25,8 @@ Subcommands:
     init             write an example spec next to the repo, prefilled from git and
                      from whatever version source the tree already has
     spawn            write the manifests from a spec (refuses to overwrite unless
-                     --force; marketplaces are merged, never clobbered; dev/README.md
+                     --force; marketplaces are merged (entries added, none
+                     rewritten) unless --force rewrites them; dev/README.md
                      is seeded once and never regenerated, --force included, once a
                      maintainer starts editing it by hand)
     install-snippet  print the README install section for the spec's names
@@ -335,26 +336,19 @@ def build_claude_plugin(spec: dict, version: str) -> dict:
     return out
 
 
-def _git_clone_url(repository: str | None, dir_: str) -> str:
-    if not repository:
-        _die(f"a plugin at {dir_!r} needs a `repository` to build its marketplace source (git-subdir)")
-    return repository if repository.endswith(".git") else repository + ".git"
+def _claude_source(dir_: str):
+    """A path relative to the marketplace root, `"./"` or `"./<dir>"`, for the root plugin, a
+    sibling and a dev plugin alike. A same-repo marketplace must resolve inside the checkout it
+    was added from: a source that clones the repository clones its default branch instead, so an
+    install from a fork, a branch or a local path silently gets upstream's copy (or fails)."""
+    return f"./{dir_}" if dir_ else "./"
 
 
-def _claude_source(dir_: str, repository: str | None):
-    """A root plugin (`dir_ == ""`) is a plain relative path; a subdirectory plugin uses
-    the `git-subdir` source shape (`url` + `path`), the only one that names a subdirectory."""
-    if not dir_:
-        return "./"
-    return {"source": "git-subdir", "url": _git_clone_url(repository, dir_), "path": f"./{dir_}"}
-
-
-def _codex_source(dir_: str, repository: str | None) -> dict:
-    """Codex has no `github`-style shorthand, so a subdirectory source is the identical
-    `git-subdir`/`url`/`path` shape Claude Code uses; the root case stays `local`."""
-    if not dir_:
-        return {"source": "local", "path": "./"}
-    return {"source": "git-subdir", "url": _git_clone_url(repository, dir_), "path": f"./{dir_}"}
+def _codex_source(dir_: str) -> dict:
+    """Codex has no relative-string shorthand, so the same relative path goes in a `local`
+    source. Root and siblings share one kind and differ only in `path`, for the reason
+    `_claude_source` gives."""
+    return {"source": "local", "path": _claude_source(dir_)}
 
 
 def build_claude_marketplace(spec: dict, entries: list[tuple[dict, str]]) -> dict:
@@ -365,16 +359,21 @@ def build_claude_marketplace(spec: dict, entries: list[tuple[dict, str]]) -> dic
     `plugins[]` item for a multi-plugin spec. No entry ever carries `version`, `ref` or `sha`.
     """
     market = spec.get("claude_marketplace", {})
+    author = spec.get("author")
+    if not (isinstance(author, dict) and author.get("name")):
+        _die(
+            "Claude Code refuses a marketplace without an `owner` (it will not add, validate or install it), "
+            "and the owner is the spec's `author`: set `author` with a `name` in the spec"
+        )
     out = {
         "name": market.get("name", f"{spec['name']}-marketplace"),
         "description": market.get("description", f"Marketplace for {spec['name']}."),
+        "owner": author,
     }
-    if spec.get("author"):
-        out["owner"] = spec["author"]
     out["plugins"] = [
         {
             "name": entry["name"],
-            "source": _claude_source(entry.get("dir", ""), entry.get("repository") or spec.get("repository")),
+            "source": _claude_source(entry.get("dir", "")),
             "description": entry["description"],
         }
         for entry, _ in entries
@@ -386,7 +385,7 @@ def build_claude_marketplace(spec: dict, entries: list[tuple[dict, str]]) -> dic
             out["plugins"].append(
                 {
                     "name": dev["name"],
-                    "source": _claude_source(ddir, entry.get("repository") or spec.get("repository")),
+                    "source": _claude_source(ddir),
                     "description": dev.get("marketplace_description", dev["description"]),
                 }
             )
@@ -402,7 +401,7 @@ def build_codex_marketplace(spec: dict, entries: list[tuple[dict, str]]) -> dict
         "plugins": [
             {
                 "name": entry["name"],
-                "source": _codex_source(entry.get("dir", ""), entry.get("repository") or spec.get("repository")),
+                "source": _codex_source(entry.get("dir", "")),
                 # Codex's auth-policy enum is exactly ON_INSTALL | ON_USE, with no catch-all,
                 # and it parses a marketplace file in one pass: "NONE" makes every entry in
                 # the file unparseable, not just this one.
@@ -547,7 +546,8 @@ class Writer:
             path.write_text(text)
 
     def merge_marketplace(self, rel: str, fresh: dict) -> None:
-        """Add the plugin entries a marketplace lacks; never rewrite the ones it has."""
+        """Add the plugin entries a marketplace lacks; without `--force`, never rewrite the ones it has
+        (`--force` rewrites the whole file from `fresh`)."""
         path = self.root / rel
         if not path.exists() or self.force:
             self.put(rel, _dump(fresh))

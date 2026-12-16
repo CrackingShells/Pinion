@@ -79,9 +79,11 @@ only, so do not rely on it here. The file is *not* at the root as
 with no plugin root (`traps.md#root-mcp-json`).
 
 `.claude-plugin/marketplace.json`: `name`, `description`, `owner {name,
-email}`, `plugins[{name, source, description}]`. `source: "./"` means the
-repository root is the plugin; `"./dev"` lists the maintainer plugin from
-the same clone. Marketplace names and plugin names are separate namespaces
+email}`, `plugins[{name, source, description}]`. `owner` is required: Claude Code refuses to add, validate or install a marketplace
+without it, so `spawn` stops when the spec has no `author.name` and the checker
+reports a file lacking one. `source: "./"` means the
+repository root is the plugin; `"./<dir>"` lists a sibling or the
+maintainer plugin (`"./dev"`) from the same clone. Marketplace names and plugin names are separate namespaces
 (`traps.md#namespaces`). `claude plugin validate <repo>` validates this file
 when it exists; validate `.claude-plugin/plugin.json` and `dev/` separately.
 
@@ -160,10 +162,13 @@ under a separate Codex key.
 `.agents/plugins/marketplace.json`: `name`, `interface {displayName}`,
 `plugins[{name, source, policy {installation, authentication}, category}]`.
 `source` is `{"source": "local", "path": "./"}` for a root plugin and
-`{"source": "git-subdir", "url": "<repo>.git", "path": "./<dir>"}` for a
-subdirectory sibling — Codex has no `github`-style shorthand, so a
-subdirectory source is the identical `git-subdir`/`url`/`path` shape Claude
-Code uses (`_codex_source`). `policy.installation` ∈ `NOT_AVAILABLE |
+`{"source": "local", "path": "./<dir>"}` for a subdirectory sibling: same
+kind, only the path differs, resolved against the marketplace root
+(`_codex_source`; `traps.md#marketplace-source-pinning` says why a sibling is
+not a `git-subdir`). Codex falls back to `.claude-plugin/marketplace.json`
+when `.agents/plugins/marketplace.json` is absent (observed with codex-cli
+0.166.0), but the generator keeps writing both, so Codex users do not depend
+on that fallback. `policy.installation` ∈ `NOT_AVAILABLE |
 AVAILABLE | INSTALLED_BY_DEFAULT`; `policy.authentication` ∈ `ON_INSTALL |
 ON_USE`, with **no third value and no catch-all** — the generator hardcodes
 `{"installation": "AVAILABLE", "authentication": "ON_INSTALL"}` for every
@@ -260,13 +265,20 @@ so re-running `spawn` after adding a third sibling adds only that
 sibling's entry.
 
 **Marketplace `source` shapes, root vs. subdirectory** (`_claude_source`,
-`_codex_source`): a root plugin (`dir == ""`) stays the simple form both
-ecosystems always used — `"./"` for Claude Code, `{"source": "local",
-"path": "./"}` for Codex. A subdirectory sibling gets the `git-subdir`
-shape in **both** ecosystems: `{"source": "git-subdir", "url":
-"<repository>.git", "path": "./<dir>"}`. A sibling therefore needs its own
-`repository` (or the spec's top-level one) — `_git_clone_url` refuses to
-build a marketplace source without it.
+`_codex_source`): root and siblings share one kind per ecosystem and differ
+only in the path. Claude Code gets the relative string `"./"` for a root
+plugin and `"./<dir>"` for a sibling or a dev plugin; Codex gets
+`{"source": "local", "path": "./"}` or `{"source": "local", "path":
+"./<dir>"}`. A same-repo marketplace must resolve inside the checkout it was
+added from, so an install from a fork, a branch or a local path installs that
+checkout. `git-subdir` (`{"source": "git-subdir", "url": "<repo>.git",
+"path": "./<dir>"}`) clones the repository's default branch instead: right
+for a hub catalogue, whose entries live in other repositories, and wrong for
+a marketplace that lists its own repository (installs from a fork or a
+branch fail, or silently install upstream's copy). The generator therefore
+never writes it, and no sibling needs a `repository` of its own to get a
+source. `check_plugin.py` still accepts a `git-subdir` entry and notes one
+that clones the plugin's own repository (`traps.md#marketplace-source-pinning`).
 
 **Known gap: `install-snippet` and `init_spec` were not extended for
 multi-plugin specs.** `install_snippet(spec)` reads only `spec['name']` and

@@ -124,13 +124,15 @@ def find_plugin_roots(root: Path) -> list[Path]:
 def _resolve_local_source_path(source) -> str | None:
     """The relative path a marketplace `source` points at, when it names a location in
     THIS repo: a plain string, or a dict whose `source` discriminator is `local` or
-    `git-subdir` (both always same-repo by construction). A dict's `path` is NOT treated
-    as repo-local for any other discriminator: Codex's `url` source legitimately carries
-    an optional `path` too (`Url { url, path: Option<String>, .. }`, for a subdirectory
-    inside a non-GitHub git host), so a cross-repo entry like `{"source": "url", "url":
-    "https://gitlab.com/other-org/monorepo.git", "path": "plugins/foo"}` — exactly the
-    shape a hub catalogue's real entries take — must resolve to None here, not to a path
-    inside this repo."""
+    `git-subdir`. The generator no longer writes `git-subdir`; it is still read as repo-local
+    because that is what a legacy 1.1.0 entry, which clones the plugin's own repository, is.
+    That is wrong for a hub-shaped `git-subdir` entry naming another repository inside a
+    same-repo marketplace: it is read as a path in this repo (a known gap, not handled here).
+    A dict's `path` is NOT treated as repo-local for any other discriminator: Codex's `url`
+    source legitimately carries an optional `path` too (`Url { url, path: Option<String>, ..
+    }`, for a subdirectory inside a non-GitHub git host), so a cross-repo entry like
+    `{"source": "url", "url": "https://gitlab.com/other-org/monorepo.git", "path":
+    "plugins/foo"}` must resolve to None here, not to a path inside this repo."""
     if isinstance(source, str):
         return source
     if isinstance(source, dict) and source.get("source") in ("local", "git-subdir") and "path" in source:
@@ -221,9 +223,13 @@ def collect_problems(root: Path, spec_path: Path | None = None, notes: list[str]
     except ValueError as exc:
         return [str(exc)]
 
+    owner = (claude_market or {}).get("owner")
+    if claude_market is not None and not (isinstance(owner, dict) and owner.get("name")):
+        say(".claude-plugin/marketplace.json has no `owner` object with a `name`: Claude Code refuses to add, validate or install it")
+
     for plugin_root in roots:
         try:
-            problems.extend(_collect_plugin_problems(plugin_root, root, claude_market, codex_market))
+            problems.extend(_collect_plugin_problems(plugin_root, root, claude_market, codex_market, notes))
         except ValueError as exc:
             say(str(exc))
 
@@ -304,10 +310,33 @@ def _check_declared_plugins_complete(repo_root: Path, spec_path: Path) -> list[s
     return problems
 
 
-def _collect_plugin_problems(root: Path, repo_root: Path, claude_market: dict | None, codex_market: dict | None) -> list[str]:
+def _bare_repository_url(url: str) -> str:
+    """`url` without a trailing `/` and a `.git` suffix: the forms one repository is spelled in."""
+    return url.rstrip("/").removesuffix(".git")
+
+
+def _self_pin_note(source, repository: str | None, marketplace_rel: str, name: str) -> str | None:
+    """An advisory when a marketplace entry's `source` is a `git-subdir` cloning the plugin's own
+    `repository`: spawning-agent-plugins 1.1.0 wrote every sibling that way, and such an entry
+    makes an install from a fork, a branch or a local checkout fetch upstream's default branch.
+    Not a problem: the entry is a valid shape that installs, and a hub catalogue's cross-repo
+    entries use the same shape, so only an entry cloning this very repository is flagged."""
+    if not (repository and isinstance(source, dict) and source.get("source") == "git-subdir"):
+        return None
+    if _bare_repository_url(source.get("url", "")) != _bare_repository_url(repository):
+        return None
+    return (
+        f"{marketplace_rel}: {name} is a git-subdir entry cloning this plugin's own repository, so installs "
+        "from a fork, a branch or a local checkout get upstream's copy; see references/traps.md#marketplace-source-pinning"
+    )
+
+
+def _collect_plugin_problems(
+    root: Path, repo_root: Path, claude_market: dict | None, codex_market: dict | None, notes: list[str]
+) -> list[str]:
     """Every check scoped to ONE plugin at `root` (identity, whitelist, MCP, hooks,
     skills, and this plugin's own marketplace entries). `repo_root` is the outer scan
-    root: marketplace files always live there, never per-plugin."""
+    root: marketplace files always live there, never per-plugin. Advisories go to `notes`."""
     problems: list[str] = []
     say = problems.append
 
@@ -472,24 +501,40 @@ def _collect_plugin_problems(root: Path, repo_root: Path, claude_market: dict | 
 
     # -- this plugin's own entry in the shared, repo-level marketplaces
     expected_rel = "./" if root == repo_root else f"./{root.relative_to(repo_root).as_posix()}"
+    repository = (claude or {}).get("repository") or (agent or {}).get("repository")
     if claude and claude_market:
         entries = {p.get("name"): p for p in claude_market.get("plugins", [])}
         if name not in entries:
             say(f".claude-plugin/marketplace.json does not list {name}")
         elif not _source_matches(entries[name].get("source"), expected_rel):
             say(f".claude-plugin/marketplace.json: {name} source does not point at {expected_rel} (got {entries[name].get('source')!r})")
+        else:
+            note = _self_pin_note(entries[name].get("source"), repository, ".claude-plugin/marketplace.json", name)
+            if note:
+                notes.append(note)
     if codex_ext and codex_market:
         entries = {p.get("name"): p for p in codex_market.get("plugins", [])}
         if name not in entries:
             say(f".agents/plugins/marketplace.json does not list {name}")
         else:
             entry = entries[name]
-            expected_kind = "local" if root == repo_root else "git-subdir"
             src = entry.get("source", {})
-            if src.get("source") != expected_kind:
-                say(f".agents/plugins/marketplace.json: {name} source.source should be {expected_kind}, got {src.get('source')!r}")
-            if not _source_matches(src, expected_rel):
-                say(f".agents/plugins/marketplace.json: {name} source does not point at {expected_rel} (got {src!r})")
+            if not isinstance(src, dict):
+                say(
+                    f'.agents/plugins/marketplace.json: {name} source must be an object like '
+                    f'{{"source": "local", "path": "{expected_rel}"}}, got {src!r}'
+                )
+            else:
+                # `local` for the root and every sibling; a `git-subdir` entry (1.1.0's sibling shape,
+                # still the right one for a hub catalogue) keeps passing.
+                if src.get("source") not in ("local", "git-subdir"):
+                    say(f".agents/plugins/marketplace.json: {name} source.source should be local, got {src.get('source')!r}")
+                if not _source_matches(src, expected_rel):
+                    say(f".agents/plugins/marketplace.json: {name} source does not point at {expected_rel} (got {src!r})")
+                else:
+                    note = _self_pin_note(src, repository, ".agents/plugins/marketplace.json", name)
+                    if note:
+                        notes.append(note)
             policy = entry.get("policy")
             if policy is None:
                 say(f".agents/plugins/marketplace.json: {name} entry lacks policy (Codex always expects it)")
