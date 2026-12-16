@@ -1,3 +1,18 @@
+# spawning-agent-plugins [1.2.0](https://github.com/CrackingShells/Pinion/compare/spawning-agent-plugins@1.1.1...spawning-agent-plugins@1.2.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **spawning-agent-plugins:** accept a hub-mode checkout whose local marketplace is not generated yet ([e2dd982](https://github.com/CrackingShells/Pinion/commit/e2dd982dea4aface6c6ed2104825887d1da0b619))
+* **spawning-agent-plugins:** ask git whenever the environment points at a repository ([b3b37fc](https://github.com/CrackingShells/Pinion/commit/b3b37fc0200e0ee5f9414193382ad51457b674dc))
+* **spawning-agent-plugins:** fail closed and let git decide for the local marketplace ([e277a0e](https://github.com/CrackingShells/Pinion/commit/e277a0e28098e6914cb70dfa63762972a92d56fc))
+
+
+### Features
+
+* **spawning-agent-plugins:** report a tracked local marketplace in hub mode ([1cd3e97](https://github.com/CrackingShells/Pinion/commit/1cd3e97bbbb993eff6e0ffefb0dcebfe140b6af8))
+* **spawning-agent-plugins:** write an opt-in gitignored local marketplace in hub mode ([4e7d299](https://github.com/CrackingShells/Pinion/commit/4e7d299dfa998a1373f8428c740f5e85064130e4))
+
 ## spawning-agent-plugins [1.1.1](https://github.com/CrackingShells/Pinion/compare/spawning-agent-plugins@1.1.0...spawning-agent-plugins@1.1.1) (2026-12-16)
 
 
