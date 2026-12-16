@@ -235,7 +235,9 @@ named `<name>-local` (never the hub's name: two marketplaces of one name
 replace each other), with relative sources, adds both paths to `.gitignore`
 and regenerates them on every run. Never commit them: `spawn` refuses to
 overwrite a tracked one and `check_plugin.py` reports it
-(`references/traps.md#hub-branch-testing`). Then, from the checkout:
+(`references/traps.md#hub-branch-testing`). Pass `--spec` to the checker:
+without it, a tracked local marketplace is recognised only by its `-local`
+name, and a tracked file carrying the hub's name goes unreported. Then, from the checkout:
 
 | Client | Install the checkout |
 |:--|:--|

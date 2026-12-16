@@ -229,10 +229,20 @@ appended. The pair is derived from the spec, so it is rewritten on every run
 (`--force` or not, and never merged: an entry for a plugin removed from the
 spec disappears) and listed in `.gitignore` as `/.claude-plugin/marketplace.json`
 and `/.agents/plugins/marketplace.json` under the comment
-`# spawning-agent-plugins: local dev marketplace (hub mode)`. `spawn` refuses,
-writing nothing, when git tracks either path; `check_plugin.py` reports a
-tracked one in hub mode, and with `--spec` requires the pair to exist and
-carry the `-local` names. `local` must be a boolean and needs `marketplace.hub`.
+`# spawning-agent-plugins: local dev marketplace (hub mode)`. Git decides, not
+the text of `.gitignore`: a rule that a later negation undoes is appended
+again, and `spawn` stops if either path is still not ignored afterwards, or
+if `.gitignore` cannot be written, before it writes the pair. `spawn`
+refuses, writing nothing, when git tracks either path, with or without
+`--force`, and also when git cannot be run (a `.git` is there, `git` is not
+on `PATH`) while a pair file already exists; with no file to lose it writes
+and warns that tracking and ignoring went unchecked. `check_plugin.py`
+reports a tracked file in hub mode: given `--spec` it holds any marketplace
+file to that, and with `--spec` and `local` it also requires the pair to exist
+and carry the `-local` names. Without `--spec` it cannot tell hub mode, so it
+recognises a tracked local marketplace only by its `-local` name, and a
+tracked file carrying the hub's name goes unreported. `marketplace.local` is
+refused when `<name>-local` equals the hub's recorded marketplace name. `local` must be a boolean and needs `marketplace.hub`.
 Neither Claude Code nor Codex finds the pair on its own: the maintainer runs
 `marketplace add ./` (SKILL.md, "Test a checkout").
 
