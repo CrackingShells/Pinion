@@ -1,3 +1,12 @@
+## spawning-agent-plugins [1.1.1](https://github.com/CrackingShells/Pinion/compare/spawning-agent-plugins@1.1.0...spawning-agent-plugins@1.1.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **spawning-agent-plugins:** give sibling plugins marketplace sources relative to the checkout ([eb7276d](https://github.com/CrackingShells/Pinion/commit/eb7276d1df2e79b6facb944b291ea8f65acebd88))
+* **spawning-agent-plugins:** refuse to write a Claude marketplace without an owner ([163ad8f](https://github.com/CrackingShells/Pinion/commit/163ad8fe53bb92807fedb1b432af7eae759934d8))
+* **spawning-agent-plugins:** report a Codex marketplace source that is not an object ([52a24fd](https://github.com/CrackingShells/Pinion/commit/52a24fd5ca2bd55c5d14d24b35975c0dd518dcc5))
+
 # spawning-agent-plugins [1.1.0](https://github.com/CrackingShells/Pinion/compare/spawning-agent-plugins@1.0.1...spawning-agent-plugins@1.1.0) (2026-11-16)
 
 
