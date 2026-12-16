@@ -17,7 +17,7 @@ Same-repo marketplace entries resolve inside the checkout, guarded by G1–G3 se
 ```mermaid
 graph TD
     relative_sources[Relative sibling sources]:::done
-    live[Live suite and downstream]:::planned
+    live[Live suite and downstream]:::inprogress
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -29,7 +29,7 @@ graph TD
 | Node | Type | Status |
 |:-----|:-----|:-------|
 | `relative_sources.md` | 📄 Leaf Task | ✅ Done |
-| `live/` | 📁 Directory | ⬜ Planned |
+| `live/` | 📁 Directory | 🔄 In Progress |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |

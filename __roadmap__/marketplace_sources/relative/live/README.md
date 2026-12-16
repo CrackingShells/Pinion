@@ -16,9 +16,9 @@ Host behavior observed by a kept live guard, and the downstream fix ready for El
 ## Status
 ```mermaid
 graph TD
-    live_suite[Live install suite]:::planned
+    live_suite[Live install suite]:::done
     local[Local dev marketplace]:::planned
-    downstream_pr[Downstream PR prep]:::planned
+    downstream_pr[Downstream PR prep]:::done
     classDef done       fill:#166534,color:#bbf7d0
     classDef inprogress fill:#854d0e,color:#fef08a
     classDef planned    fill:#374151,color:#e5e7eb
@@ -29,9 +29,9 @@ graph TD
 ## Nodes
 | Node | Type | Status |
 |:-----|:-----|:-------|
-| `live_suite.md` | 📄 Leaf Task | ⬜ Planned |
+| `live_suite.md` | 📄 Leaf Task | ✅ Done |
 | `local/` | 📁 Directory | ⬜ Planned |
-| `downstream_pr.md` | 📄 Leaf Task | ⬜ Planned |
+| `downstream_pr.md` | 📄 Leaf Task | ✅ Done |
 
 ## Amendment Log
 | ID | Date | Source | Nodes Added | Rationale |
@@ -40,3 +40,5 @@ graph TD
 ## Progress
 | Node | Branch | Commits | Notes |
 |:-----|:-------|:--------|:------|
+| `live_suite.md` | task/marketplace_sources-live_suite | 1 | G9 green live (26 passed), red on adadf59 export and under M1 (both hosts install the file:// upstream's sentinels); skips cleanly without SPAWN_LIVE or a CLI; host() refuses homes outside tmp_path; coordinator re-ran live and pre-fix on the integration branch after merge |
+| `downstream_pr.md` | --- | --- | prepared in a scratch clone of the fork, branch fix/relative-codex-marketplace-sources (617f8fc), not pushed: Codex entries to local sources plus their scripts/check_release.py guard, which asserted the old shape (spec defect, would have failed their next release); checker ok, all four plugins install through Codex with matching plugin.json sha256, two through Claude; push and PR await Eliott's OK |
