@@ -154,20 +154,15 @@ HUB_SHAPED_SOURCES = [
     "source", [row[1] for row in HUB_SHAPED_SOURCES], ids=[row[0] for row in HUB_SHAPED_SOURCES]
 )
 def test_hub_shaped_entry_for_another_repository_is_neither_problem_nor_note(tmp_path, source):
-    """Guard. A catalogue entry whose `source` names another repository (`url` with a `path`,
-    or `github`) is not a path in this checkout, so the checker neither looks for a plugin at
-    that path nor advises on it.
-    Catches a checker that reads any dict carrying a `path` as repo-local."""
+    """Guard. A Claude catalogue entry whose `source` names another repository (`url` with a
+    `path`, or `github`) is not a path in this checkout, so the checker neither looks for a
+    plugin at that path nor advises on it.
+    Catches a checker that reads any dict carrying a `path` as repo-local.
+    Claude only: the checker reads Codex entries solely by the names of plugins found on disk,
+    so an unknown Codex entry is never inspected and a Codex row would assert nothing."""
     root = spawn_into(tmp_path, ONE_SIBLING)
-    entry = {
-        "name": "x",
-        "source": source,
-        "description": "A plugin of another repository.",
-        "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
-        "category": "Developer Tools",
-    }
+    entry = {"name": "x", "source": source, "description": "A plugin of another repository."}
     append_marketplace_entry(root, CLAUDE_MARKETPLACE, entry)
-    append_marketplace_entry(root, CODEX_MARKETPLACE, entry)
     notes: list[str] = []
 
     problems = collect_problems(root, notes=notes)
