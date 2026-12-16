@@ -25,6 +25,7 @@ from conftest import (
     SIBLINGS_SPEC,
     changed_paths,
     collect_problems,
+    commit_and_clone,
     git_repo,
     git_worktree,
     gitignore_text,
@@ -390,10 +391,30 @@ def test_checker_accepts_tracked_marketplaces_in_a_same_repo_marketplace(tmp_pat
     assert problems == [], f"same-repo marketplaces tracked on purpose (spec given: {spec_file!r}): got {problems}"
 
 
+def test_checker_accepts_a_fresh_clone_of_a_hub_local_checkout(tmp_path):
+    """Guard. The local pair is gitignored, so no clone has it, and CI runs the checker with the
+    spec on exactly such a clone: a repo that opts into `marketplace.local` must still pass, the
+    absent files being a note and nothing more.
+    Catches a checker that demands the generated files exist."""
+    root = git_repo(tmp_path)
+    spawn_into(tmp_path, HUB_LOCAL_SPEC)
+    shutil.copy(tmp_path / SPEC_FILE, root / SPEC_FILE)
+    clone = commit_and_clone(tmp_path, root)
+    notes: list[str] = []
+
+    problems = collect_problems(clone, clone / SPEC_FILE, notes)
+
+    generated = sorted(marketplace_names(clone))
+    missing_notes = [rel for rel in (CLAUDE_MARKETPLACE, CODEX_MARKETPLACE) if any(rel in n and "not generated yet" in n for n in notes)]
+    assert generated == [], f"fresh clone of a hub+local repo already holds {generated}: the situation under test is not CI's"
+    assert problems == [], f"fresh clone of a hub+local repo, checked with its spec: expected no problem, got {problems}"
+    assert missing_notes == [CLAUDE_MARKETPLACE, CODEX_MARKETPLACE], (
+        f"fresh clone of a hub+local repo: expected a 'not generated yet' note per marketplace file, got {notes}"
+    )
+
+
 # (row id, how the tree is damaged, the fragment the one resulting problem must hold)
 BROKEN_LOCAL_ROWS = [
-    ("claude-file-missing", lambda root: (root / CLAUDE_MARKETPLACE).unlink(), f"{CLAUDE_MARKETPLACE}: missing"),
-    ("codex-file-missing", lambda root: (root / CODEX_MARKETPLACE).unlink(), f"{CODEX_MARKETPLACE}: missing"),
     (
         "codex-named-like-the-hub",
         lambda root: set_json_key(root, CODEX_MARKETPLACE, "name", HUB_NAME),
@@ -405,10 +426,10 @@ BROKEN_LOCAL_ROWS = [
 @pytest.mark.parametrize(
     "damage, fragment", [row[1:] for row in BROKEN_LOCAL_ROWS], ids=[row[0] for row in BROKEN_LOCAL_ROWS]
 )
-def test_checker_flags_a_local_marketplace_the_spec_asks_for_but_the_tree_lacks(tmp_path, damage, fragment):
-    """Guard. With `marketplace.local` in the spec, the local pair must exist and be named
-    `<name>-local`; a missing file leaves the maintainer with nothing to add from the checkout,
-    and a file named like the hub's replaces the hub's marketplace on the machine that adds both.
+def test_checker_flags_a_local_marketplace_that_is_present_but_wrong(tmp_path, damage, fragment):
+    """Guard. With `marketplace.local` in the spec, a local marketplace file that is there must be
+    named `<name>-local`: a file named like the hub's replaces the hub's marketplace on the
+    machine that adds both.
     Catches a checker that reads the flag from nobody."""
     root = spawn_into(tmp_path, HUB_LOCAL_SPEC)
     damage(root)

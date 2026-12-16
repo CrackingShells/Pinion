@@ -238,8 +238,10 @@ refuses, writing nothing, when git tracks either path, with or without
 on `PATH`) while a pair file already exists; with no file to lose it writes
 and warns that tracking and ignoring went unchecked. `check_plugin.py`
 reports a tracked file in hub mode: given `--spec` it holds any marketplace
-file to that, and with `--spec` and `local` it also requires the pair to exist
-and carry the `-local` names. Without `--spec` it cannot tell hub mode, so it
+file to that, and with `--spec` and `local` a pair that is there must carry the
+`-local` names. A pair that is not there is a note ("not generated yet"), never a
+problem: the files are gitignored, so a fresh clone, which is what CI checks,
+has none until `spawn` writes them. Without `--spec` it cannot tell hub mode, so it
 recognises a tracked local marketplace only by its `-local` name, and a
 tracked file carrying the hub's name goes unreported. `marketplace.local` is
 refused when `<name>-local` equals the hub's recorded marketplace name. `local` must be a boolean and needs `marketplace.hub`.
