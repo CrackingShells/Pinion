@@ -68,9 +68,12 @@ def _git(root: Path, *args: str) -> str:
 
 def git_state(root: Path) -> str:
     """Whether git can answer questions about `root`: "none" when no `.git` exists at or above it
-    (definitely not a work tree), "ok" when git runs and `root` is inside a work tree, "broken"
+    (and neither `GIT_DIR` nor `GIT_WORK_TREE` is set, which can point git at a repository kept
+    elsewhere): definitely not a work tree, "ok" when git runs and `root` is inside a work tree, "broken"
     when a `.git` is there but git cannot say so (git missing from PATH, a fatal error)."""
-    if not any((candidate / ".git").exists() for candidate in (root, *root.parents)):
+    if not (os.environ.keys() & {"GIT_DIR", "GIT_WORK_TREE"}) and not any(
+        (candidate / ".git").exists() for candidate in (root, *root.parents)
+    ):
         return "none"
     return "ok" if _git(root, "rev-parse", "--is-inside-work-tree") == "true" else "broken"
 

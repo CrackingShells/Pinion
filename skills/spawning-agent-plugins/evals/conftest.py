@@ -41,6 +41,7 @@ __all__ = [
     "spawn_into",
     "git_repo",
     "without_git_on_path",
+    "git_worktree",
     "run_git",
     "is_git_ignored",
     "tree_digest",
@@ -154,6 +155,16 @@ def git_repo(tmp_path: Path, gitignore: str | None = None, name: str = "repo") -
     run_git(root, "init", "-q", "-b", "main")
     if gitignore is not None:
         (root / ".gitignore").write_text(gitignore)
+    return root
+
+
+def git_worktree(tmp_path: Path, name: str = "repo") -> Path:
+    """A linked work tree at `tmp_path/<name>` of a repository kept at `tmp_path/origin`: its `.git`
+    is a file, not a directory. Returns its root."""
+    origin = git_repo(tmp_path, name="origin")
+    run_git(origin, *_GIT_IDENTITY, "commit", "-q", "--allow-empty", "-m", "fixture")
+    root = tmp_path / name
+    run_git(origin, "worktree", "add", "-q", "--detach", str(root))
     return root
 
 

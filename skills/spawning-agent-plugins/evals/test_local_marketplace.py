@@ -11,6 +11,7 @@ older export of the scripts.
 from __future__ import annotations
 
 import os
+import shutil
 
 import pytest
 from conftest import (
@@ -25,6 +26,7 @@ from conftest import (
     changed_paths,
     collect_problems,
     git_repo,
+    git_worktree,
     gitignore_text,
     is_git_ignored,
     marketplace_entries,
@@ -248,6 +250,84 @@ def test_spec_whose_hub_marketplace_is_named_like_the_local_one_is_refused(tmp_p
     err = capsys.readouterr().err
     assert stopped.value.code == 2, f"hub marketplace named 'pair-local': expected exit code 2, got {stopped.value.code!r}"
     assert "traps.md#marketplace-name-collision" in err, f"hub marketplace named 'pair-local': refusal must cite the trap, got {err!r}"
+
+
+def test_spawn_refuses_a_tracked_marketplace_in_a_linked_worktree(tmp_path, capsys):
+    """Guard. In a `git worktree` the `.git` of the root is a file, and the committed marketplace
+    file is just as committed there.
+    Catches a repository probe that only recognises a `.git` directory."""
+    root = git_worktree(tmp_path)
+    (root / CLAUDE_MARKETPLACE).parent.mkdir(parents=True)
+    (root / CLAUDE_MARKETPLACE).write_text('{"name": "hand-written"}\n')
+    run_git(root, "add", "-f", CLAUDE_MARKETPLACE)
+    before = tree_digest(root)
+
+    with pytest.raises(SystemExit) as stopped:
+        spawn_into(tmp_path, HUB_LOCAL_SPEC)
+
+    changed = changed_paths(before, tree_digest(root))
+    assert stopped.value.code == 2, f"linked worktree, {CLAUDE_MARKETPLACE} tracked: expected exit code 2, got {stopped.value.code!r}"
+    assert changed == [], f"linked worktree, {CLAUDE_MARKETPLACE} tracked: the refused spawn still changed {changed}"
+
+
+def test_spawn_refuses_a_tracked_marketplace_when_the_environment_points_at_the_repository(tmp_path, monkeypatch, capsys):
+    """Guard. `GIT_DIR` and `GIT_WORK_TREE` can make a directory without any `.git` a work tree
+    whose index tracks the marketplace file; git, not the filesystem, must be asked.
+    Catches a probe that trusts the absence of a `.git` and ignores the environment."""
+    root = git_repo(tmp_path)
+    (root / CLAUDE_MARKETPLACE).parent.mkdir(parents=True)
+    (root / CLAUDE_MARKETPLACE).write_text('{"name": "hand-written"}\n')
+    run_git(root, "add", "-f", CLAUDE_MARKETPLACE)
+    shutil.move(root / ".git", tmp_path / "moved.git")
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "moved.git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(root))
+    before = tree_digest(root)
+
+    with pytest.raises(SystemExit) as stopped:
+        spawn_into(tmp_path, HUB_LOCAL_SPEC)
+
+    changed = changed_paths(before, tree_digest(root))
+    assert stopped.value.code == 2, f"GIT_DIR set, {CLAUDE_MARKETPLACE} tracked: expected exit code 2, got {stopped.value.code!r}"
+    assert changed == [], f"GIT_DIR set, {CLAUDE_MARKETPLACE} tracked: the refused spawn still changed {changed}"
+
+
+# (row id, directory whose own .gitignore un-ignores the marketplace file inside it)
+OVERRIDDEN_RULE_ROWS = [("claude-file", ".claude-plugin"), ("codex-file", ".agents/plugins")]
+
+
+@pytest.mark.parametrize("directory", [row[1] for row in OVERRIDDEN_RULE_ROWS], ids=[row[0] for row in OVERRIDDEN_RULE_ROWS])
+def test_spawn_stops_when_git_still_does_not_ignore_a_marketplace_file(tmp_path, capsys, directory):
+    """Guard. A `.gitignore` in a subdirectory beats the root one, so a rule written at the
+    root can be undone from below; the run must notice and stop before the pair exists.
+    Catches a run that trusts the rule it appended, or that verifies only the first path."""
+    root = git_repo(tmp_path)
+    (root / directory).mkdir(parents=True)
+    (root / directory / ".gitignore").write_text("!marketplace.json\n")
+
+    with pytest.raises(SystemExit) as stopped:
+        spawn_into(tmp_path, HUB_LOCAL_SPEC)
+
+    written = sorted(marketplace_names(root))
+    err = capsys.readouterr().err
+    assert stopped.value.code == 2, f"{directory}/.gitignore un-ignores the file: expected exit code 2, got {stopped.value.code!r}"
+    assert written == [], f"{directory}/.gitignore un-ignores the file: marketplace files were written anyway: {written}"
+    assert "still does not ignore" in err, f"{directory}/.gitignore un-ignores the file: refusal must say so, got {err!r}"
+
+
+def test_spawn_refuses_a_gitignore_that_is_not_utf8(tmp_path, capsys):
+    """Guard. A `.gitignore` in another encoding cannot be extended safely; the refusal is a
+    message naming the file, never a traceback, and nothing is written.
+    Catches a decode error escaping as a crash."""
+    root = git_repo(tmp_path)
+    (root / ".gitignore").write_bytes(b"caf\xe9/\n")
+
+    with pytest.raises(SystemExit) as stopped:
+        spawn_into(tmp_path, HUB_LOCAL_SPEC)
+
+    written = sorted(marketplace_names(root))
+    assert stopped.value.code == 2, f"latin-1 .gitignore: expected exit code 2, got {stopped.value.code!r}"
+    assert written == [], f"latin-1 .gitignore: marketplace files were written anyway: {written}"
+    assert ".gitignore" in capsys.readouterr().err, "latin-1 .gitignore: the refusal must name .gitignore"
 
 
 @pytest.mark.parametrize("spec", [SIBLINGS_SPEC, HUB_LOCAL_DEV_SPEC], ids=["siblings", "hub-local-with-dev"])

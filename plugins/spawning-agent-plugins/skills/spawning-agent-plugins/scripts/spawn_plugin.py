@@ -595,7 +595,10 @@ class Writer:
         created when absent. Where git cannot be asked, a rule counts as present when its line is.
         A `.gitignore` that cannot be written, or a path still not ignored, stops the run."""
         path = self.root / ".gitignore"
-        current = path.read_bytes().decode() if path.exists() else ""
+        try:
+            current = path.read_bytes().decode() if path.exists() else ""
+        except (OSError, UnicodeDecodeError) as exc:
+            _die(f"cannot read {path}: {exc}; the local marketplace is not written because nothing would keep it out of git")
         have = {line.strip() for line in current.splitlines()}
         missing = []
         for rel in rels:
